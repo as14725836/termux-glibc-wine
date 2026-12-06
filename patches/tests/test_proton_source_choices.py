@@ -16,12 +16,17 @@ class SourceChoicesTest(unittest.TestCase):
         return {repo: ["main", "topic/with-slashes"] for repo in choices.REPOSITORIES}
 
     def test_all_repositories_and_branches_are_rendered(self):
-        block = choices.render(self.catalog(), choices.DEFAULT_SOURCE)
-        for repo in choices.REPOSITORIES:
+        block = choices.render(self.catalog())
+        self.assertIn('      proton_repo:', block)
+        self.assertNotIn('      proton_source:', block)
+        for repo, input_name in choices.BRANCH_INPUTS.items():
+            self.assertIn(repo, block)
+            section = block.split(f'      {input_name}:', 1)[1].split('\n      proton_', 1)[0]
             for branch in self.catalog()[repo]:
-                self.assertIn(repo + choices.SEPARATOR + branch, block)
-        self.assertEqual(block.count("          - "), 10)
-        self.assertIn('default: "WinNative-Emu/proton-wine · main"', block)
+                self.assertIn('          - "' + branch + '"', section)
+            self.assertNotIn(' · ', section)
+        self.assertEqual(block.count("          - "), 15)
+        self.assertEqual(block.count('default: "main"'), 5)
 
     def test_remote_heads_only_without_truncation(self):
         output = "\n".join(f"abc\trefs/heads/branch/{i:03d}" for i in range(250))
@@ -52,6 +57,34 @@ class SourceChoicesTest(unittest.TestCase):
                 with self.assertRaises(subprocess.TimeoutExpired):
                     choices.sync(path)
             self.assertEqual(path.read_text(), original)
+
+    def test_only_selected_repository_branch_is_used(self):
+        for repo, field in choices.BRANCH_INPUTS.items():
+            environ = {name.upper(): 'ignored-branch' for name in choices.BRANCH_INPUTS.values()}
+            environ['PROTON_REPO'] = repo
+            environ[field.upper()] = 'selected/branch'
+            self.assertEqual(choices.selection_from_inputs(environ), repo + choices.SEPARATOR + 'selected/branch')
+
+    def test_schedule_and_empty_branch_use_synchronized_defaults(self):
+        block = choices.render(self.catalog())
+        with patch.object(choices.Path, 'read_text', return_value=block):
+            self.assertEqual(choices.selection_from_inputs({}), 'WinNative-Emu/proton-wine · main')
+            self.assertEqual(choices.selection_from_inputs({'PROTON_REPO': 'ValveSoftware/Proton'}), 'ValveSoftware/Proton · main')
+
+    def test_sync_preserves_per_repository_defaults(self):
+        catalog = self.catalog()
+        defaults = {'proton_repo': 'ValveSoftware/Proton', 'proton_branch_valve': 'topic/with-slashes'}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'workflow.yml'
+            original = choices.render(catalog, defaults)
+            path.write_text(original)
+            with patch.object(choices, 'discover', return_value=catalog):
+                choices.sync(path)
+            self.assertEqual(path.read_text(), original)
+
+    def test_legacy_selection_remains_supported(self):
+        value = 'ValveSoftware/Proton · proton_11.0'
+        self.assertEqual(choices.selection_from_inputs({'PROTON_SOURCE': value}), value)
 
     def test_exact_repository_and_branch_export(self):
         repo = "dawn.wine/dawn-winery/wine-dwproton"

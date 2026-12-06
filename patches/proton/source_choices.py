@@ -16,6 +16,20 @@ REPOSITORIES = {
     "dawn.wine/dawn-winery/wine-dwproton": "https://dawn.wine/dawn-winery/wine-dwproton.git",
     "ValveSoftware/Proton": "https://github.com/ValveSoftware/Proton.git",
 }
+BRANCH_INPUTS = {
+    "WinNative-Emu/proton-wine": "proton_branch_winnative",
+    "Pipetto-crypto/wine": "proton_branch_pipetto",
+    "GameNative/proton-wine": "proton_branch_gamenative",
+    "dawn.wine/dawn-winery/wine-dwproton": "proton_branch_dwproton",
+    "ValveSoftware/Proton": "proton_branch_valve",
+}
+PREFERRED_BRANCHES = {
+    "WinNative-Emu/proton-wine": "proton_11.0",
+    "Pipetto-crypto/wine": "proton-9.0-arm64ec",
+    "GameNative/proton-wine": "proton_11.0-2",
+    "dawn.wine/dawn-winery/wine-dwproton": "dwproton/11.0-18",
+    "ValveSoftware/Proton": "proton_11.0",
+}
 SEPARATOR = " · "
 DEFAULT_SOURCE = "WinNative-Emu/proton-wine · proton_11.0"
 BEGIN = "      # BEGIN GENERATED PROTON SOURCES\n"
@@ -45,19 +59,27 @@ def discover():
         return dict(zip(REPOSITORIES, pool.map(branches, REPOSITORIES)))
 
 
-def render(catalog, default):
-    choices = [repo + SEPARATOR + branch
-               for repo in REPOSITORIES for branch in catalog[repo]]
-    if default not in choices:
-        # If an upstream deletes the default branch, choose a deterministic
-        # existing branch rather than leaving an invalid dispatch default.
-        default = choices[0]
+def render(catalog, defaults=None):
+    defaults = defaults if isinstance(defaults, dict) else {}
     quote = lambda value: json.dumps(value, ensure_ascii=False)
-    lines = [BEGIN.rstrip(), "      proton_source:",
-             "        description: 'Proton 源码：仓库 · 分支（全部远端分支，自动同步）'",
-             "        required: false", f"        default: {quote(default)}",
+    repo_default = defaults.get("proton_repo", next(iter(REPOSITORIES)))
+    if repo_default not in REPOSITORIES:
+        repo_default = next(iter(REPOSITORIES))
+    lines = [BEGIN.rstrip(), "      proton_repo:",
+             "        description: 'Proton 源码仓库（只需选择该仓库对应的分支，其余分支框忽略）'",
+             "        required: false", f"        default: {quote(repo_default)}",
              "        type: choice", "        options:"]
-    lines.extend("          - " + quote(choice) for choice in choices)
+    lines.extend("          - " + quote(repo) for repo in REPOSITORIES)
+    for repo, input_name in BRANCH_INPUTS.items():
+        names = catalog[repo]
+        default = defaults.get(input_name, PREFERRED_BRANCHES[repo])
+        if default not in names:
+            default = names[0]
+        lines.extend(["", f"      {input_name}:",
+                      f"        description: {quote(repo + ' 分支（仅选中此仓库时生效）')}",
+                      "        required: false", f"        default: {quote(default)}",
+                      "        type: choice", "        options:"])
+        lines.extend("          - " + quote(branch) for branch in names)
     lines.append(END.rstrip())
     return "\n".join(lines) + "\n"
 
@@ -69,10 +91,13 @@ def sync(path=WORKFLOW):
     start = source.index(BEGIN)
     stop = source.index(END, start) + len(END)
     old = source[start:stop]
-    match = re.search(r'^        default: (".*")$', old, re.MULTILINE)
-    default = json.loads(match[1]) if match else DEFAULT_SOURCE
+    defaults = {}
+    for match in re.finditer(r'^      (proton_[a-z_]+):\n(.*?)(?=^      [a-z_]+:|\Z)', old, re.MULTILINE | re.DOTALL):
+        value = re.search(r'^        default: (".*")$', match[2], re.MULTILINE)
+        if value:
+            defaults[match[1]] = json.loads(value[1])
     catalog = discover()
-    new = source[:start] + render(catalog, default) + source[stop:]
+    new = source[:start] + render(catalog, defaults) + source[stop:]
     if new != source:
         path.write_text(new)
     for repo, names in catalog.items():
@@ -103,6 +128,25 @@ def resolve(selection, github_env=None):
     return values
 
 
+def selection_from_inputs(environ):
+    # Legacy combined callers remain supported; the dispatch form uses groups.
+    if environ.get("PROTON_SOURCE"):
+        return environ["PROTON_SOURCE"]
+    repo = environ.get("PROTON_REPO") or next(iter(REPOSITORIES))
+    if repo not in BRANCH_INPUTS:
+        raise ValueError(f"Unsupported repository: {repo}")
+    branch = environ.get(BRANCH_INPUTS[repo].upper())
+    if not branch:
+        # Schedules have no inputs. Read the synchronized per-repository default.
+        text = WORKFLOW.read_text()
+        block = text.split(f"      {BRANCH_INPUTS[repo]}:\n", 1)[1]
+        match = re.search(r'^        default: (".*")$', block, re.MULTILINE)
+        if not match:
+            raise ValueError(f"Missing default branch for {repo}")
+        branch = json.loads(match[1])
+    return repo + SEPARATOR + branch
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["sync", "resolve"])
@@ -112,7 +156,7 @@ def main():
         if args.command == "sync":
             sync(args.workflow)
         else:
-            resolve(os.environ.get("PROTON_SOURCE") or DEFAULT_SOURCE,
+            resolve(selection_from_inputs(os.environ),
                     os.environ.get("GITHUB_ENV"))
     except (ValueError, subprocess.SubprocessError, OSError) as error:
         print(f"ERROR: {error}", file=sys.stderr)

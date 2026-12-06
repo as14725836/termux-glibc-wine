@@ -14,7 +14,8 @@ Open Actions → **termux-glibc Wine and Proton** → **Run workflow** and selec
 | Input | Value |
 | --- | --- |
 | `build_type` | `proton` |
-| `proton_source` | `ValveSoftware/Proton · experimental_11.0` |
+| `proton_repo` | `ValveSoftware/Proton` |
+| `proton_branch_valve` | `experimental_11.0` |
 
 Other inputs retain their existing defaults. The default source repository
 remains `WinNative-Emu/proton-wine`; its build path and other direct Wine source
@@ -22,12 +23,23 @@ repositories remain available.
 
 ### Source branch choices
 
-`proton_source` combines the repository and branch in one dropdown. All remote
-branches from the five configured repositories are included, grouped by repository
-and sorted by branch name. GitHub's native dispatch form cannot filter one input
-using another input, so this replaces the separate `proton_repo` and
-`proton_branch` inputs. API/CLI callers must now send `proton_source`, for example
-`ValveSoftware/Proton · experimental_11.0`.
+Select `proton_repo`, then choose a branch in that repository's dedicated
+branch dropdown. Only the selected repository's branch input is used; leave
+the other branch inputs at their defaults. The native dispatch form shows all
+five dropdowns, because it cannot hide inputs based on another input. Each
+list includes every remote branch from its own repository, without repeated
+repository prefixes.
+
+| Repository | Branch input |
+| --- | --- |
+| WinNative-Emu/proton-wine | `proton_branch_winnative` |
+| Pipetto-crypto/wine | `proton_branch_pipetto` |
+| GameNative/proton-wine | `proton_branch_gamenative` |
+| dawn.wine/dawn-winery/wine-dwproton | `proton_branch_dwproton` |
+| ValveSoftware/Proton | `proton_branch_valve` |
+
+API/CLI callers should send `proton_repo` plus the matching branch input.
+The former `proton_source` dispatch input has been replaced by these groups.
 
 **Sync Proton source branches** refreshes the dropdown every six hours (GitHub
 may delay scheduled runs). Run that workflow manually to pick up new branches
@@ -45,18 +57,19 @@ fail the sync rather than claiming the dropdown was updated.
 Builds validate the selected branch before installing dependencies and use the
 exact selected repository; there is no branch-name-based repository switching.
 A deleted branch produces a clear error asking for a refresh. Scheduled builds
-use `WinNative-Emu/proton-wine · proton_11.0`.
+use the synchronized WinNative-Emu/proton-wine default (initially `proton_11.0`).
 
 ### Optional DWProton Termux integration
 
 The workflow input `apply_dwproton_termux` defaults to `false`. Enable it only
-with a `ValveSoftware/Proton · ...` source; the workflow rejects this integration
+with `proton_repo=ValveSoftware/Proton`; the workflow rejects this integration
 for every other source repository. For example:
 
 | Input | Value |
 | --- | --- |
 | `build_type` | `proton` |
-| `proton_source` | `ValveSoftware/Proton · experimental_11.0` |
+| `proton_repo` | `ValveSoftware/Proton` |
+| `proton_branch_valve` | `experimental_11.0` |
 | `apply_dwproton_termux` | `true` |
 
 The workflow uses [the DWProton helper](../dwproton/apply.sh) to apply the generic
