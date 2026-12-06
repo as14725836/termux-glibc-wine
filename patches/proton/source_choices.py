@@ -14,6 +14,7 @@ REPOSITORIES = {
     "Pipetto-crypto/wine": "https://github.com/Pipetto-crypto/wine.git",
     "GameNative/proton-wine": "https://github.com/GameNative/proton-wine.git",
     "dawn.wine/dawn-winery/wine-dwproton": "https://dawn.wine/dawn-winery/wine-dwproton.git",
+    "dawn.wine/dawn-winery/dwproton": "https://dawn.wine/dawn-winery/dwproton.git",
     "ValveSoftware/Proton": "https://github.com/ValveSoftware/Proton.git",
 }
 BRANCH_INPUTS = {
@@ -21,6 +22,7 @@ BRANCH_INPUTS = {
     "Pipetto-crypto/wine": "proton_branch_pipetto",
     "GameNative/proton-wine": "proton_branch_gamenative",
     "dawn.wine/dawn-winery/wine-dwproton": "proton_branch_dwproton",
+    "dawn.wine/dawn-winery/dwproton": "proton_branch_dwproton_main",
     "ValveSoftware/Proton": "proton_branch_valve",
 }
 PREFERRED_BRANCHES = {
@@ -28,6 +30,7 @@ PREFERRED_BRANCHES = {
     "Pipetto-crypto/wine": "proton-9.0-arm64ec",
     "GameNative/proton-wine": "proton_11.0-2",
     "dawn.wine/dawn-winery/wine-dwproton": "dwproton/11.0-18",
+    "dawn.wine/dawn-winery/dwproton": "dwproton/11.0-18",
     "ValveSoftware/Proton": "proton_11.0",
 }
 SEPARATOR = " · "

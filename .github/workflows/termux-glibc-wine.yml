@@ -30,6 +30,7 @@ on:
           - "Pipetto-crypto/wine"
           - "GameNative/proton-wine"
           - "dawn.wine/dawn-winery/wine-dwproton"
+          - "dawn.wine/dawn-winery/dwproton"
           - "ValveSoftware/Proton"
 
       proton_branch_winnative:
@@ -265,6 +266,60 @@ on:
           - "dwproton/dev"
           - "upstream"
 
+      proton_branch_dwproton_main:
+        description: "dawn.wine/dawn-winery/dwproton 分支（仅选中此仓库时生效）"
+        required: false
+        default: "dwproton/11.0-18"
+        type: choice
+        options:
+          - "_cachy"
+          - "_dw"
+          - "_dw-fixups"
+          - "_valve"
+          - "dwproton/10.0-10"
+          - "dwproton/10.0-11"
+          - "dwproton/10.0-12"
+          - "dwproton/10.0-13"
+          - "dwproton/10.0-14"
+          - "dwproton/10.0-15"
+          - "dwproton/10.0-16"
+          - "dwproton/10.0-17"
+          - "dwproton/10.0-18"
+          - "dwproton/10.0-19"
+          - "dwproton/10.0-20"
+          - "dwproton/10.0-21"
+          - "dwproton/10.0-22"
+          - "dwproton/10.0-23"
+          - "dwproton/10.0-24"
+          - "dwproton/10.0-25"
+          - "dwproton/10.0-26"
+          - "dwproton/10.0-4"
+          - "dwproton/10.0-5"
+          - "dwproton/10.0-6"
+          - "dwproton/10.0-7"
+          - "dwproton/10.0-8"
+          - "dwproton/10.0-9"
+          - "dwproton/11.0-1"
+          - "dwproton/11.0-10"
+          - "dwproton/11.0-11"
+          - "dwproton/11.0-12"
+          - "dwproton/11.0-13"
+          - "dwproton/11.0-14"
+          - "dwproton/11.0-15"
+          - "dwproton/11.0-16"
+          - "dwproton/11.0-17"
+          - "dwproton/11.0-18"
+          - "dwproton/11.0-2"
+          - "dwproton/11.0-3"
+          - "dwproton/11.0-4"
+          - "dwproton/11.0-5"
+          - "dwproton/11.0-6"
+          - "dwproton/11.0-7"
+          - "dwproton/11.0-9"
+          - "main"
+          - "upstream"
+          - "wip"
+
       proton_branch_valve:
         description: "ValveSoftware/Proton 分支（仅选中此仓库时生效）"
         required: false
@@ -463,6 +518,7 @@ jobs:
           PROTON_BRANCH_PIPETTO: ${{ inputs.proton_branch_pipetto }}
           PROTON_BRANCH_GAMENATIVE: ${{ inputs.proton_branch_gamenative }}
           PROTON_BRANCH_DWPROTON: ${{ inputs.proton_branch_dwproton }}
+          PROTON_BRANCH_DWPROTON_MAIN: ${{ inputs.proton_branch_dwproton_main }}
           PROTON_BRANCH_VALVE: ${{ inputs.proton_branch_valve }}
         run: python3 patches/proton/source_choices.py resolve
 
@@ -675,12 +731,17 @@ jobs:
           rm -rf "$BUILD_DIR/proton"
           mkdir -p "$BUILD_DIR/proton"
           cd "$BUILD_DIR/proton"
-          # ValveSoftware/Proton 是超级项目；其他选项仍直接提供 Wine 源码。
+          # Valve Proton / DWProton 主仓库使用各分支固定的 Wine 子模块。
           echo "Proton 源码仓库: ${PROTON_REPO}"
           echo "Proton 分支: ${PROTON_BRANCH}"
           if [ "$PROTON_REPO" = "ValveSoftware/Proton" ]; then
             PROTON_SOURCE_DIR="$PWD/valve-proton"
             bash "${GITHUB_WORKSPACE}/patches/proton/prepare_valve_wine.sh" \
+              "$PROTON_BRANCH" "$PROTON_SOURCE_DIR"
+            WINE_SOURCE_DIR="$PROTON_SOURCE_DIR/wine"
+          elif [ "$PROTON_REPO" = "dawn.wine/dawn-winery/dwproton" ]; then
+            PROTON_SOURCE_DIR="$PWD/dwproton-main"
+            bash "${GITHUB_WORKSPACE}/patches/proton/prepare_dwproton_wine.sh" \
               "$PROTON_BRANCH" "$PROTON_SOURCE_DIR"
             WINE_SOURCE_DIR="$PROTON_SOURCE_DIR/wine"
           else
@@ -1377,10 +1438,12 @@ jobs:
           COMMIT_HASH="$(git -C "$WINE_SOURCE_DIR" rev-parse --short HEAD)"
           PROTON_VERSION="${VERSION_PROTON}-${COMMIT_HASH}"
           echo "PROTON_VERSION=$PROTON_VERSION" >> "$GITHUB_ENV"
-          # artifact 名禁止斜杠；Valve 使用独立名称，避免覆盖其他来源的同名分支。
+          # artifact 名禁止斜杠；Valve / DWProton 主仓库使用独立名称，避免覆盖同名分支。
           SAFE_PROTON_BRANCH="$(printf '%s' "$PROTON_BRANCH" | tr '/' '-')"
           if [ "$PROTON_REPO" = "ValveSoftware/Proton" ]; then
             SAFE_PROTON_BRANCH="valve-${SAFE_PROTON_BRANCH}"
+          elif [ "$PROTON_REPO" = "dawn.wine/dawn-winery/dwproton" ]; then
+            SAFE_PROTON_BRANCH="dwmain-${SAFE_PROTON_BRANCH}"
           fi
           echo "SAFE_PROTON_BRANCH=$SAFE_PROTON_BRANCH" >> "$GITHUB_ENV"
           BUILD_NAME="Proton-${SAFE_PROTON_BRANCH}-WoW64"

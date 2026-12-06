@@ -26,7 +26,7 @@ repositories remain available.
 Select `proton_repo`, then choose a branch in that repository's dedicated
 branch dropdown. Only the selected repository's branch input is used; leave
 the other branch inputs at their defaults. The native dispatch form shows all
-five dropdowns, because it cannot hide inputs based on another input. Each
+six dropdowns, because it cannot hide inputs based on another input. Each
 list includes every remote branch from its own repository, without repeated
 repository prefixes.
 
@@ -36,6 +36,7 @@ repository prefixes.
 | Pipetto-crypto/wine | `proton_branch_pipetto` |
 | GameNative/proton-wine | `proton_branch_gamenative` |
 | dawn.wine/dawn-winery/wine-dwproton | `proton_branch_dwproton` |
+| dawn.wine/dawn-winery/dwproton (main project, 10.0 + 11.0) | `proton_branch_dwproton_main` |
 | ValveSoftware/Proton | `proton_branch_valve` |
 
 API/CLI callers should send `proton_repo` plus the matching branch input.
@@ -58,6 +59,27 @@ Builds validate the selected branch before installing dependencies and use the
 exact selected repository; there is no branch-name-based repository switching.
 A deleted branch produces a clear error asking for a refresh. Scheduled builds
 use the synchronized WinNative-Emu/proton-wine default (initially `proton_11.0`).
+
+### DWProton main repository (including 10.0)
+
+Select `proton_repo=dawn.wine/dawn-winery/dwproton`, then choose a branch in
+`proton_branch_dwproton_main`, for example `dwproton/10.0-26` or
+`dwproton/11.0-13`. The older direct Wine repository `wine-dwproton` remains
+available through `proton_branch_dwproton`; it does not contain 10.0 branches.
+
+The main repository is a superproject, not a Wine source tree. The helper
+`prepare_dwproton_wine.sh` reads the selected branch's `.gitmodules`, initializes
+only `wine`, and verifies its commit against the superproject's gitlink. This
+supports 10.0 branches whose Wine URL differs from the 11.0 branches without
+following an unrelated moving Wine branch. Missing Wine submodules or invalid
+Wine source trees fail clearly. This builds Wine with the existing Termux
+pipeline, not a complete Steam Proton distribution. Each branch still needs
+compilation and device testing with this patchset.
+
+Main-project artifacts and releases have a `dwmain-` prefix in the sanitized
+branch name, so they cannot overwrite direct `wine-dwproton` builds. Build info
+records both the superproject commit and the pinned Wine commit. The optional
+`apply_dwproton_termux` integration remains Valve-only; leave it disabled here.
 
 ### Optional DWProton Termux integration
 

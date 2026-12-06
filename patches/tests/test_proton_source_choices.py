@@ -25,8 +25,8 @@ class SourceChoicesTest(unittest.TestCase):
             for branch in self.catalog()[repo]:
                 self.assertIn('          - "' + branch + '"', section)
             self.assertNotIn(' · ', section)
-        self.assertEqual(block.count("          - "), 15)
-        self.assertEqual(block.count('default: "main"'), 5)
+        self.assertEqual(block.count("          - "), len(choices.REPOSITORIES) * 3)
+        self.assertEqual(block.count('default: "main"'), len(choices.REPOSITORIES))
 
     def test_remote_heads_only_without_truncation(self):
         output = "\n".join(f"abc\trefs/heads/branch/{i:03d}" for i in range(250))
