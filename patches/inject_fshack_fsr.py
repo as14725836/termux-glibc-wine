@@ -25,7 +25,7 @@ import sys
 import urllib.request
 
 PATCH_NAME = "0001-fshack-Implement-AMD-FSR-upscaler-for-fullscreen-hac.patch"
-RAW_URL = ("https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud"
+RAW_URL = ("https://raw.githubusercontent.com/as14725836/termux-glibc-wine"
            "/main/" + PATCH_NAME)
 MIN_PATCH_SIZE = 100000  # 152646 bytes，低于此视为下载失败
 

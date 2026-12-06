@@ -1364,8 +1364,8 @@ jobs:
           _P="/tmp/wine-termux/inject_fshack_fsr.py"
           mkdir -p /tmp/wine-termux
           if [ ! -s "$_P" ]; then
-            curl -fsSL --retry 2 -o "$_P" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/inject_fshack_fsr.py" \
-              || wget -q -O "$_P" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/inject_fshack_fsr.py" || true
+            curl -fsSL --retry 2 -o "$_P" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/inject_fshack_fsr.py" \
+              || wget -q -O "$_P" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/inject_fshack_fsr.py" || true
           fi
           [ -s "$_P" ] || _P="${GITHUB_WORKSPACE:-$PWD}/patches/inject_fshack_fsr.py"
           FSHACK_PATCH="${GITHUB_WORKSPACE:-$PWD}/0001-fshack-Implement-AMD-FSR-upscaler-for-fullscreen-hac.patch" \
@@ -1425,8 +1425,8 @@ jobs:
 
           _u="/tmp/wine-termux/wow64-completion.py"
           mkdir -p /tmp/wine-termux
-          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/wow64-completion.py" \
-            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/wow64-completion.py" \
+          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/wow64-completion.py" \
+            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/wow64-completion.py" \
             || true
           if [ ! -s "$_u" ]; then
             _u="${GITHUB_WORKSPACE:-$PWD}/patches/wow64/wow64-completion.py"
@@ -1447,8 +1447,8 @@ jobs:
           cd "${WINE_SOURCE_DIR}/source" || { echo 'no wine source dir'; exit 0; }
           _u="/tmp/wine-termux/cs-timeout-guard.py"
           mkdir -p /tmp/wine-termux
-          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/sync/cs-timeout-guard.py" \
-            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/sync/cs-timeout-guard.py" \
+          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/sync/cs-timeout-guard.py" \
+            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/sync/cs-timeout-guard.py" \
             || true
           if [ ! -s "$_u" ]; then
             _u="${GITHUB_WORKSPACE:-$PWD}/patches/sync/cs-timeout-guard.py"
@@ -1469,9 +1469,9 @@ jobs:
           # In CI GITHUB_WORKSPACE is the checkout; try that path then the raw file
           if [ ! -f "$_p" ]; then
             curl -fsSL --retry 2 -o /tmp/stack-precommit.py \
-              "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/stack-precommit.py" \
+              "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/stack-precommit.py" \
               || wget -q -O /tmp/stack-precommit.py \
-              "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/stack-precommit.py" \
+              "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/stack-precommit.py" \
               || { echo "WARN: stack-precommit.py 不可用，跳过"; exit 0; }
             _p=/tmp/stack-precommit.py
           fi
@@ -1617,8 +1617,8 @@ jobs:
           # ------------------------------------------------------------
           _u="/tmp/wine-termux/fix_termux_machine_id.py"
           mkdir -p /tmp/wine-termux
-          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/fix_termux_machine_id.py" \
-            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/fix_termux_machine_id.py" \
+          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/fix_termux_machine_id.py" \
+            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/fix_termux_machine_id.py" \
             || true
           if [ ! -s "$_u" ]; then
             _u="${GITHUB_WORKSPACE:-$PWD}/patches/wow64/fix_termux_machine_id.py"
@@ -1647,8 +1647,8 @@ jobs:
           # ------------------------------------------------------------
           _z="/tmp/wine-termux/fix_termux_zoneinfo.py"
           mkdir -p /tmp/wine-termux
-          curl -fsSL --retry 2 -o "$_z" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/fix_termux_zoneinfo.py" \
-            || wget -q -O "$_z" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/fix_termux_zoneinfo.py" \
+          curl -fsSL --retry 2 -o "$_z" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/fix_termux_zoneinfo.py" \
+            || wget -q -O "$_z" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/fix_termux_zoneinfo.py" \
             || true
           if [ ! -s "$_z" ]; then
             _z="${GITHUB_WORKSPACE:-$PWD}/patches/wow64/fix_termux_zoneinfo.py"
@@ -1678,8 +1678,8 @@ jobs:
           fi
           _u="/tmp/wine-termux/inject_box64_icache.py"
           mkdir -p /tmp/wine-termux
-          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/inject_box64_icache.py" \
-            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/inject_box64_icache.py" \
+          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/inject_box64_icache.py" \
+            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/inject_box64_icache.py" \
             || true
           if [ ! -s "$_u" ]; then
             _u="${GITHUB_WORKSPACE:-$PWD}/patches/wow64/inject_box64_icache.py"
@@ -1711,8 +1711,8 @@ jobs:
           fi
           _u="/tmp/wine-termux/inject_anti_detect.py"
           mkdir -p /tmp/wine-termux
-          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/inject_anti_detect.py" \
-            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/inject_anti_detect.py" \
+          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/inject_anti_detect.py" \
+            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/inject_anti_detect.py" \
             || true
           if [ ! -s "$_u" ]; then
             _u="${GITHUB_WORKSPACE:-$PWD}/patches/wow64/inject_anti_detect.py"
@@ -1738,8 +1738,8 @@ jobs:
           cd "${WINE_SOURCE_DIR}/source" || { echo 'no wine source dir'; exit 0; }
           _u="/tmp/wine-termux/termux_env_tweaks.py"
           mkdir -p /tmp/wine-termux
-          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/termux-env/termux_env_tweaks.py" \
-            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/termux-env/termux_env_tweaks.py" \
+          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/termux-env/termux_env_tweaks.py" \
+            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/termux-env/termux_env_tweaks.py" \
             || true
           if [ ! -s "$_u" ]; then
             _u="${GITHUB_WORKSPACE:-$PWD}/patches/termux-env/termux_env_tweaks.py"
@@ -1768,8 +1768,8 @@ jobs:
           fi
           _u="/tmp/wine-termux/inject_registry_stealth.py"
           mkdir -p /tmp/wine-termux
-          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/inject_registry_stealth.py" \
-            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/patches/wow64/inject_registry_stealth.py" \
+          curl -fsSL --retry 2 -o "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/inject_registry_stealth.py" \
+            || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/wow64/inject_registry_stealth.py" \
             || true
           if [ ! -s "$_u" ]; then
             _u="${GITHUB_WORKSPACE:-$PWD}/patches/wow64/inject_registry_stealth.py"

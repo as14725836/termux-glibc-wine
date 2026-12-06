@@ -8,7 +8,7 @@ SRC="${1:-/sdcard/Download/libfexshm.so}"
 if [ ! -f "$SRC" ]; then
     echo "找不到 $SRC"
     echo "也可以直接下载："
-    echo "  curl -L -o /tmp/libfexshm.so https://raw.githubusercontent.com/as14725836/termux-glibc-mangohud/main/tools/fexshm/libfexshm.so"
+    echo "  curl -L -o /tmp/libfexshm.so https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/tools/fexshm/libfexshm.so"
     exit 1
 fi
 
