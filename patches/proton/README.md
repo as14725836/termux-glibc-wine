@@ -14,24 +14,49 @@ Open Actions → **termux-glibc Wine and Proton** → **Run workflow** and selec
 | Input | Value |
 | --- | --- |
 | `build_type` | `proton` |
-| `proton_repo` | `ValveSoftware/Proton` |
-| `proton_branch` | `experimental_11.0` |
+| `proton_source` | `ValveSoftware/Proton · experimental_11.0` |
 
 Other inputs retain their existing defaults. The default source repository
 remains `WinNative-Emu/proton-wine`; its build path and other direct Wine source
 repositories remain available.
 
+### Source branch choices
+
+`proton_source` combines the repository and branch in one dropdown. All remote
+branches from the five configured repositories are included, grouped by repository
+and sorted by branch name. GitHub's native dispatch form cannot filter one input
+using another input, so this replaces the separate `proton_repo` and
+`proton_branch` inputs. API/CLI callers must now send `proton_source`, for example
+`ValveSoftware/Proton · experimental_11.0`.
+
+**Sync Proton source branches** refreshes the dropdown every six hours (GitHub
+may delay scheduled runs). Run that workflow manually to pick up new branches
+sooner, then reload the build page. It changes only the generated source choices
+and commits only when they differ. All repositories must respond successfully;
+a failed fetch leaves the existing list intact. Listing a branch does not
+guarantee that its source version can build with the current patchset.
+
+The sync workflow uses the existing `RELEASE_TOKEN` secret because changing
+`.github/workflows/termux-glibc-wine.yml` requires workflow write permission.
+A classic PAT needs `repo` and `workflow`; a fine-grained PAT needs repository
+Contents and Workflows write permissions. Missing or insufficient permissions
+fail the sync rather than claiming the dropdown was updated.
+
+Builds validate the selected branch before installing dependencies and use the
+exact selected repository; there is no branch-name-based repository switching.
+A deleted branch produces a clear error asking for a refresh. Scheduled builds
+use `WinNative-Emu/proton-wine · proton_11.0`.
+
 ### Optional DWProton Termux integration
 
 The workflow input `apply_dwproton_termux` defaults to `false`. Enable it only
-with `proton_repo=ValveSoftware/Proton`; the workflow rejects this integration
+with a `ValveSoftware/Proton · ...` source; the workflow rejects this integration
 for every other source repository. For example:
 
 | Input | Value |
 | --- | --- |
 | `build_type` | `proton` |
-| `proton_repo` | `ValveSoftware/Proton` |
-| `proton_branch` | `experimental_11.0` |
+| `proton_source` | `ValveSoftware/Proton · experimental_11.0` |
 | `apply_dwproton_termux` | `true` |
 
 The workflow uses [the DWProton helper](../dwproton/apply.sh) to apply the generic

@@ -1,0 +1,51 @@
+name: Sync Proton source branches
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-proton-source-branches
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Updating a workflow file requires a PAT with workflow write permission.
+      # The repository's existing RELEASE_TOKEN is used instead of GITHUB_TOKEN.
+      - name: Check workflow write token
+        env:
+          UPDATE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [ -z "$UPDATE_TOKEN" ]; then
+            echo '::error::Set RELEASE_TOKEN with repository contents and workflow write permission.'
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - name: Test source selector
+        run: python3 -m unittest patches.tests.test_proton_source_choices -q
+      - name: Fetch all source branches
+        run: python3 patches/proton/source_choices.py sync
+      - name: Commit updated choices
+        env:
+          TARGET_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if git diff --quiet -- .github/workflows/termux-glibc-wine.yml; then
+            echo 'All source choices are up to date.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .github/workflows/termux-glibc-wine.yml
+          git commit -m 'ci: refresh all Proton repository branch choices'
+          git pull --rebase origin "$TARGET_BRANCH"
+          git push origin "HEAD:$TARGET_BRANCH"

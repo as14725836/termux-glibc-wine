@@ -19,33 +19,255 @@ on:
           - proton
           - wine-wow64
 
-      proton_branch:
-        description: 'Proton 分支 (仅 Proton 构建)'
+      # BEGIN GENERATED PROTON SOURCES
+      proton_source:
+        description: 'Proton 源码：仓库 · 分支（全部远端分支，自动同步）'
         required: false
-        default: 'proton_11.0'
+        default: "WinNative-Emu/proton-wine · proton_11.0"
         type: choice
         options:
-          # 分支必须存在于对应 proton_repo，否则克隆阶段就会失败。
-          # 原本列在这里但任何可选仓库都没有的分支（main、ge-proton11-bionic、
-          # ge-proton11-5-bionic-staging）已移除；GE-Proton 请走 ge.yml。
-          #   proton_* / experimental_* / bleeding-edge -> WinNative-Emu|GameNative|ValveSoftware
-          #   proton_11.0-2 -> GameNative/proton-wine
-          #   proton-9.0-arm64ec / master -> Pipetto-crypto/wine
-          #   dwproton/* -> dawn.wine/dawn-winery/wine-dwproton
-          - proton_11.0
-          - proton_9.0
-          - experimental_10.0
-          - experimental_11.0
-          - proton_11.0-2
-          - proton-9.0-arm64ec
-          - proton_10.0
-          - bleeding-edge
-          - master
-          - dwproton/11.0-18
-          - dwproton/11.0-17
-          - dwproton/11.0-16
-          - dwproton/11.0-14
-          - dwproton/11.0-13
+          - "WinNative-Emu/proton-wine · bleeding-edge"
+          - "WinNative-Emu/proton-wine · ea-fixes"
+          - "WinNative-Emu/proton-wine · experimental_10.0"
+          - "WinNative-Emu/proton-wine · experimental_11.0"
+          - "WinNative-Emu/proton-wine · experimental_5.13"
+          - "WinNative-Emu/proton-wine · experimental_6.3"
+          - "WinNative-Emu/proton-wine · experimental_7.0"
+          - "WinNative-Emu/proton-wine · experimental_8.0"
+          - "WinNative-Emu/proton-wine · experimental_9.0"
+          - "WinNative-Emu/proton-wine · proton9-drive-controller-fix"
+          - "WinNative-Emu/proton-wine · proton_10.0"
+          - "WinNative-Emu/proton-wine · proton_10.0-rc"
+          - "WinNative-Emu/proton-wine · proton_11.0"
+          - "WinNative-Emu/proton-wine · proton_3.16"
+          - "WinNative-Emu/proton-wine · proton_3.7"
+          - "WinNative-Emu/proton-wine · proton_4.11"
+          - "WinNative-Emu/proton-wine · proton_4.2"
+          - "WinNative-Emu/proton-wine · proton_5.0"
+          - "WinNative-Emu/proton-wine · proton_5.0-next"
+          - "WinNative-Emu/proton-wine · proton_5.13"
+          - "WinNative-Emu/proton-wine · proton_5.13-next"
+          - "WinNative-Emu/proton-wine · proton_6.3"
+          - "WinNative-Emu/proton-wine · proton_6.3-next"
+          - "WinNative-Emu/proton-wine · proton_6.3-rc"
+          - "WinNative-Emu/proton-wine · proton_7.0"
+          - "WinNative-Emu/proton-wine · proton_7.0-rc"
+          - "WinNative-Emu/proton-wine · proton_8.0"
+          - "WinNative-Emu/proton-wine · proton_8.0-rc"
+          - "WinNative-Emu/proton-wine · proton_9.0"
+          - "WinNative-Emu/proton-wine · proton_9.0-rc"
+          - "WinNative-Emu/proton-wine · wayland-x11-combined"
+          - "Pipetto-crypto/wine · arm64ec"
+          - "Pipetto-crypto/wine · arm64ec-esync"
+          - "Pipetto-crypto/wine · master"
+          - "Pipetto-crypto/wine · oldstable"
+          - "Pipetto-crypto/wine · proton-9.0-arm64ec"
+          - "Pipetto-crypto/wine · proton-9.0-x86_64"
+          - "Pipetto-crypto/wine · stable"
+          - "Pipetto-crypto/wine · wine-9.4-android"
+          - "GameNative/proton-wine · arm64ec-direct-syscall-stack"
+          - "GameNative/proton-wine · arm64ec-ec-bitmap-range"
+          - "GameNative/proton-wine · arm64ec-emulator-notifications"
+          - "GameNative/proton-wine · arm64ec-syscall-writes-no-notify-test"
+          - "GameNative/proton-wine · arm64ec-syscall-writes-to-emulated-code"
+          - "GameNative/proton-wine · bleeding-edge"
+          - "GameNative/proton-wine · ci/pr-version-names"
+          - "GameNative/proton-wine · claude/charming-hawking-2a4244"
+          - "GameNative/proton-wine · codex/rdr2-network-service-in-process"
+          - "GameNative/proton-wine · cpsr-reserved-bits"
+          - "GameNative/proton-wine · dev/proton_11.0-2-android"
+          - "GameNative/proton-wine · doom-idle-spin-and-socket-poll"
+          - "GameNative/proton-wine · dxvk2-shared-texture-metadata"
+          - "GameNative/proton-wine · experiment-x64-combined"
+          - "GameNative/proton-wine · experiment-x64-windows-side-gcc"
+          - "GameNative/proton-wine · experimental_10.0"
+          - "GameNative/proton-wine · experimental_5.13"
+          - "GameNative/proton-wine · experimental_6.3"
+          - "GameNative/proton-wine · experimental_7.0"
+          - "GameNative/proton-wine · experimental_8.0"
+          - "GameNative/proton-wine · experimental_9.0"
+          - "GameNative/proton-wine · fix/alice-proton-xinput-diagnostic"
+          - "GameNative/proton-wine · fix/android-launcher-window-glitches"
+          - "GameNative/proton-wine · fix/android_shm_utils"
+          - "GameNative/proton-wine · fix/arm64ec-cooperative-suspend"
+          - "GameNative/proton-wine · fix/arm64ec-emulator-notifications-gated"
+          - "GameNative/proton-wine · fix/barony-proton-gl-diagnostic"
+          - "GameNative/proton-wine · fix/barony-proton-gl-diagnostic-2"
+          - "GameNative/proton-wine · fix/battlechasers-proton-xinput-diagnostic"
+          - "GameNative/proton-wine · fix/battlefield2-proton-mouse-fix"
+          - "GameNative/proton-wine · fix/bg3-proton-av-diagnostic"
+          - "GameNative/proton-wine · fix/bo3-proton-unwind-loop-fix"
+          - "GameNative/proton-wine · fix/builtin-dll-fixed-base"
+          - "GameNative/proton-wine · fix/carrion-proton-exit-diagnostic"
+          - "GameNative/proton-wine · fix/carrion-proton-exit-diagnostic-2"
+          - "GameNative/proton-wine · fix/carrion-proton-native-fault-diagnostic"
+          - "GameNative/proton-wine · fix/cars3-proton-immediate-context"
+          - "GameNative/proton-wine · fix/castle-crashers-proton-pad-fix"
+          - "GameNative/proton-wine · fix/ddo-proton-registry-flush-fix"
+          - "GameNative/proton-wine · fix/dead-island-proton-input-diagnostic"
+          - "GameNative/proton-wine · fix/dead-island-proton-instance-fix"
+          - "GameNative/proton-wine · fix/deadly-premonition-proton-wma-fix"
+          - "GameNative/proton-wine · fix/diablo-proton-gamma-glsl140"
+          - "GameNative/proton-wine · fix/diablo-proton-property-diagnostic"
+          - "GameNative/proton-wine · fix/dotage-proton-xinput-capture"
+          - "GameNative/proton-wine · fix/dotage-proton-xinput-diagnostic"
+          - "GameNative/proton-wine · fix/dropduchy-proton-startup-diagnostic"
+          - "GameNative/proton-wine · fix/enderal-proton-wma-decoder-fix"
+          - "GameNative/proton-wine · fix/fallout4-proton-input-enumeration-fix"
+          - "GameNative/proton-wine · fix/fm27-proton-seh-diagnostic"
+          - "GameNative/proton-wine · fix/halo-mcc-proton-rumble-lock-fix"
+          - "GameNative/proton-wine · fix/heartopia-proton-dns-fix"
+          - "GameNative/proton-wine · fix/hogwarts-proton-mapping-diagnostic"
+          - "GameNative/proton-wine · fix/intravenous3-proton-wmic-fix"
+          - "GameNative/proton-wine · fix/kenshi-proton-directory-diagnostic"
+          - "GameNative/proton-wine · fix/kenshi-proton-directory-diagnostic-2"
+          - "GameNative/proton-wine · fix/lis-remastered-proton-startup-diagnostic"
+          - "GameNative/proton-wine · fix/midnight-suns-proton-seh-diagnostic"
+          - "GameNative/proton-wine · fix/mokoko-x-proton-portrait-video"
+          - "GameNative/proton-wine · fix/moonsweepers-proton-uia-disconnect-fix"
+          - "GameNative/proton-wine · fix/nightwatch-proton-icu-fallback"
+          - "GameNative/proton-wine · fix/nightwatch-proton-icu-fix-2"
+          - "GameNative/proton-wine · fix/nms-proton-memory-diag-4"
+          - "GameNative/proton-wine · fix/p5r-proton-pipeline-diagnostic"
+          - "GameNative/proton-wine · fix/plague-tale-proton-cbc-diagnostic"
+          - "GameNative/proton-wine · fix/plague-tale-proton-cbc-fix-2"
+          - "GameNative/proton-wine · fix/poe2-proton-unix-fault-diagnostic"
+          - "GameNative/proton-wine · fix/portal-proton-stick-diagnostic"
+          - "GameNative/proton-wine · fix/probably-stolen-proton-diagnostic"
+          - "GameNative/proton-wine · fix/reblade-proton-h264-copy"
+          - "GameNative/proton-wine · fix/relocate-high-fixed-allocs"
+          - "GameNative/proton-wine · fix/rival-megagun-proton-xaudio-fix"
+          - "GameNative/proton-wine · fix/rsaenh"
+          - "GameNative/proton-wine · fix/sacred-proton-cs-diagnostic"
+          - "GameNative/proton-wine · fix/sacred-proton-map-fix-2"
+          - "GameNative/proton-wine · fix/sacred-proton-present-diagnostic-3"
+          - "GameNative/proton-wine · fix/sacred-proton-swap-diagnostic-4"
+          - "GameNative/proton-wine · fix/sacred-proton-swap-diagnostic-4b"
+          - "GameNative/proton-wine · fix/sacred-proton-swap-diagnostic-4c"
+          - "GameNative/proton-wine · fix/sacred-reborn-proton-map-diagnostic"
+          - "GameNative/proton-wine · fix/sacred-reborn-proton-stream-fix-2"
+          - "GameNative/proton-wine · fix/sophie-proton-wma-decoder-fix"
+          - "GameNative/proton-wine · fix/spiderman-proton-capture-fix"
+          - "GameNative/proton-wine · fix/tale-immortal-proton-driver-arch-fix"
+          - "GameNative/proton-wine · fix/tron-proton-lock-diagnostic"
+          - "GameNative/proton-wine · fix/tron-proton-lock-transition-diagnostic"
+          - "GameNative/proton-wine · fix/tron-proton-packed-lock-fix"
+          - "GameNative/proton-wine · fix/vampire-therapist-proton-media-fix"
+          - "GameNative/proton-wine · fix/vaultbreakers-proton-uia-fix"
+          - "GameNative/proton-wine · fix/virtual-map-count"
+          - "GameNative/proton-wine · fix/winex11-drop-no-error-attrib"
+          - "GameNative/proton-wine · getnativesysteminfo-x64-on-arm64"
+          - "GameNative/proton-wine · hide-wine-exports"
+          - "GameNative/proton-wine · hybrid-dll-without-x64-builtin"
+          - "GameNative/proton-wine · llvm-mingw-20260908"
+          - "GameNative/proton-wine · merge-proton-wine-11-0-2e"
+          - "GameNative/proton-wine · ntsync-limit-wakes"
+          - "GameNative/proton-wine · package-build-commit"
+          - "GameNative/proton-wine · proton_10.0"
+          - "GameNative/proton-wine · proton_10.0-ntdll-patches"
+          - "GameNative/proton-wine · proton_10.0-rc"
+          - "GameNative/proton-wine · proton_10.0_add_steam"
+          - "GameNative/proton-wine · proton_10.0_add_steam_2"
+          - "GameNative/proton-wine · proton_10.0_add_steam_3"
+          - "GameNative/proton-wine · proton_10.0_add_steam_clean"
+          - "GameNative/proton-wine · proton_10.0_fix_ntdll"
+          - "GameNative/proton-wine · proton_10.0_mprotect"
+          - "GameNative/proton-wine · proton_11.0"
+          - "GameNative/proton-wine · proton_11.0-2"
+          - "GameNative/proton-wine · proton_11.0-3"
+          - "GameNative/proton-wine · proton_11.0_add_steam"
+          - "GameNative/proton-wine · proton_11.0_add_steam_callback_diag"
+          - "GameNative/proton-wine · proton_3.16"
+          - "GameNative/proton-wine · proton_3.7"
+          - "GameNative/proton-wine · proton_4.11"
+          - "GameNative/proton-wine · proton_4.2"
+          - "GameNative/proton-wine · proton_5.0"
+          - "GameNative/proton-wine · proton_5.0-next"
+          - "GameNative/proton-wine · proton_5.13"
+          - "GameNative/proton-wine · proton_5.13-next"
+          - "GameNative/proton-wine · proton_6.3"
+          - "GameNative/proton-wine · proton_6.3-next"
+          - "GameNative/proton-wine · proton_6.3-rc"
+          - "GameNative/proton-wine · proton_7.0"
+          - "GameNative/proton-wine · proton_7.0-rc"
+          - "GameNative/proton-wine · proton_8.0"
+          - "GameNative/proton-wine · proton_8.0-rc"
+          - "GameNative/proton-wine · proton_9.0"
+          - "GameNative/proton-wine · proton_9.0-rc"
+          - "GameNative/proton-wine · proton_9.0_add_steam"
+          - "GameNative/proton-wine · proton_9.0_arm64ec_add_steam"
+          - "GameNative/proton-wine · recycle-unnamed-semaphores"
+          - "GameNative/proton-wine · refactor/build-scripts"
+          - "GameNative/proton-wine · revert-91-cpsr-patch-disabled"
+          - "GameNative/proton-wine · throttle-short-yield-spins"
+          - "GameNative/proton-wine · update/build-with-sdk35-16kb"
+          - "GameNative/proton-wine · userspace-ntsync-wait-any-duplicates"
+          - "GameNative/proton-wine · wineserver-thread-placement"
+          - "GameNative/proton-wine · winex11-enable-xcomposite"
+          - "GameNative/proton-wine · winex11-gl-client-window-attach"
+          - "GameNative/proton-wine · x64-linux-wine-library-set"
+          - "GameNative/proton-wine · x64-linux-wine-userspace-ntsync"
+          - "GameNative/proton-wine · x64-view-window-not-reserved"
+          - "GameNative/proton-wine · x64-wine-clients-in-arm64ec-prefix"
+          - "GameNative/proton-wine · x64-wine-userspace-ntsync"
+          - "dawn.wine/dawn-winery/wine-dwproton · _dw"
+          - "dawn.wine/dawn-winery/wine-dwproton · base"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-1"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-10"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-11"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-12"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-13"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-14"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-15"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-16"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-17"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-18"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-2"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-3"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-4"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-5"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-6"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-7"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-9"
+          - "dawn.wine/dawn-winery/wine-dwproton · dwproton/dev"
+          - "dawn.wine/dawn-winery/wine-dwproton · upstream"
+          - "ValveSoftware/Proton · bleeding-edge"
+          - "ValveSoftware/Proton · dxvk-vrclient"
+          - "ValveSoftware/Proton · experimental_10.0"
+          - "ValveSoftware/Proton · experimental_11.0"
+          - "ValveSoftware/Proton · experimental_5.13"
+          - "ValveSoftware/Proton · experimental_5.13-dxvk-d3d11-funny-refcount"
+          - "ValveSoftware/Proton · experimental_6.3"
+          - "ValveSoftware/Proton · experimental_7.0"
+          - "ValveSoftware/Proton · experimental_8.0"
+          - "ValveSoftware/Proton · experimental_9.0"
+          - "ValveSoftware/Proton · makefile-buildsystem"
+          - "ValveSoftware/Proton · proton_10.0"
+          - "ValveSoftware/Proton · proton_10.0-rc"
+          - "ValveSoftware/Proton · proton_11.0"
+          - "ValveSoftware/Proton · proton_11.0-rc"
+          - "ValveSoftware/Proton · proton_3.16"
+          - "ValveSoftware/Proton · proton_3.7"
+          - "ValveSoftware/Proton · proton_4.11"
+          - "ValveSoftware/Proton · proton_4.11-2-vkd3d"
+          - "ValveSoftware/Proton · proton_4.11-next"
+          - "ValveSoftware/Proton · proton_4.2"
+          - "ValveSoftware/Proton · proton_4.2-log-all"
+          - "ValveSoftware/Proton · proton_5.0"
+          - "ValveSoftware/Proton · proton_5.0-next"
+          - "ValveSoftware/Proton · proton_5.13"
+          - "ValveSoftware/Proton · proton_5.13-next"
+          - "ValveSoftware/Proton · proton_5.13-update-toolchain"
+          - "ValveSoftware/Proton · proton_6.3"
+          - "ValveSoftware/Proton · proton_6.3-next"
+          - "ValveSoftware/Proton · proton_6.3-rc"
+          - "ValveSoftware/Proton · proton_7.0"
+          - "ValveSoftware/Proton · proton_7.0-rc"
+          - "ValveSoftware/Proton · proton_8.0"
+          - "ValveSoftware/Proton · proton_8.0-rc"
+          - "ValveSoftware/Proton · proton_9.0"
+          - "ValveSoftware/Proton · proton_9.0-rc"
+      # END GENERATED PROTON SOURCES
 
       wine_branch:
         description: 'Wine 分支 (仅 Wine 构建)'
@@ -107,18 +329,6 @@ on:
         options:
           - 'true'
           - 'false'
-      proton_repo:
-        description: 'Proton 源码仓库（ValveSoftware/Proton 自动使用该分支固定的 Wine 子模块）'
-        required: false
-        default: 'WinNative-Emu/proton-wine'
-        type: choice
-        options:
-          - WinNative-Emu/proton-wine
-          - Pipetto-crypto/wine
-          - GameNative/proton-wine
-          - dawn.wine/dawn-winery/wine-dwproton
-          - ValveSoftware/Proton
-
       apply_dwproton_termux:
         description: 'DWProton Termux 补丁（仅 Valve Proton；兼容无 esync、保留原同步后端，独立 -dwtermux 产物）'
         required: false
@@ -205,6 +415,11 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: 校验 Proton 仓库和分支
+        env:
+          PROTON_SOURCE: ${{ inputs.proton_source }}
+        run: python3 patches/proton/source_choices.py resolve
 
       # --------------------------------------------------------
       # 构建依赖
@@ -407,9 +622,6 @@ jobs:
       # --------------------------------------------------------
 
       - name: 准备 Proton Wine 源码
-        env:
-          PROTON_REPO: ${{ github.event.inputs.proton_repo || 'WinNative-Emu/proton-wine' }}
-          PROTON_BRANCH: ${{ github.event.inputs.proton_branch || 'proton_10.0' }}
         run: |
           set -e
           echo "=========================================="
@@ -419,24 +631,6 @@ jobs:
           mkdir -p "$BUILD_DIR/proton"
           cd "$BUILD_DIR/proton"
           # ValveSoftware/Proton 是超级项目；其他选项仍直接提供 Wine 源码。
-          # 分支所在仓库与默认值不一致时自动纠正，否则克隆阶段就报「分支不存在」：
-          #   dwproton/*         -> dawn.wine/dawn-winery/wine-dwproton（as14725836/wine 只有
-          #                        upgrade/dwproton-11.0-17，没有 dwproton/11.0-1x）
-          #   proton_11.0-2      -> GameNative/proton-wine
-          #   proton-9.0-arm64ec -> Pipetto-crypto/wine
-          #   master             -> Pipetto-crypto/wine
-          # 显式选了其它 proton_repo 时保持用户的选择不变。
-          if [ "$PROTON_REPO" = "WinNative-Emu/proton-wine" ]; then
-            case "$PROTON_BRANCH" in
-              dwproton/*)         PROTON_REPO="dawn.wine/dawn-winery/wine-dwproton" ;;
-              proton_11.0-2)      PROTON_REPO="GameNative/proton-wine" ;;
-              proton-9.0-arm64ec) PROTON_REPO="Pipetto-crypto/wine" ;;
-              master)             PROTON_REPO="Pipetto-crypto/wine" ;;
-            esac
-            if [ "$PROTON_REPO" != "WinNative-Emu/proton-wine" ]; then
-              echo "分支 ${PROTON_BRANCH} 不在默认仓库，自动改用 ${PROTON_REPO}"
-            fi
-          fi
           echo "Proton 源码仓库: ${PROTON_REPO}"
           echo "Proton 分支: ${PROTON_BRANCH}"
           if [ "$PROTON_REPO" = "ValveSoftware/Proton" ]; then
@@ -445,12 +639,7 @@ jobs:
               "$PROTON_BRANCH" "$PROTON_SOURCE_DIR"
             WINE_SOURCE_DIR="$PROTON_SOURCE_DIR/wine"
           else
-            case "$PROTON_REPO" in
-              http://*|https://*)  CLONE_URL="$PROTON_REPO" ;;
-              dawn.wine/*)         CLONE_URL="https://${PROTON_REPO}.git" ;;
-              gitlab.*/*)          CLONE_URL="https://${PROTON_REPO}.git" ;;
-              *)                   CLONE_URL="https://github.com/${PROTON_REPO}.git" ;;
-            esac
+            CLONE_URL="$PROTON_CLONE_URL"
             echo "Clone URL: ${CLONE_URL}"
             if git clone --depth 1 --branch "$PROTON_BRANCH" "$CLONE_URL" wine 2>/dev/null; then
               echo "浅克隆成功: $PROTON_BRANCH"
@@ -1429,7 +1618,7 @@ jobs:
 
         with:
           # 分支名可能含 '/'（如 dwproton/11.0-14），GitHub artifact 名禁止斜杠
-          name: ${{ env.BUILD_NAME || format('Proton-{0}-WoW64', env.SAFE_PROTON_BRANCH || github.event.inputs.proton_branch || 'proton_10.0') }}
+          name: ${{ env.BUILD_NAME || format('Proton-{0}-WoW64', env.SAFE_PROTON_BRANCH || env.PROTON_BRANCH || 'proton_11.0') }}
 
           path: |
             ${{ github.workspace }}/*.tar.xz
@@ -1459,7 +1648,7 @@ jobs:
 
           body: |
 
-            # Proton ${{ env.SAFE_PROTON_BRANCH || github.event.inputs.proton_branch || 'proton_10.0' }} - Termux WOW64
+            # Proton ${{ env.SAFE_PROTON_BRANCH || env.PROTON_BRANCH || 'proton_11.0' }} - Termux WOW64
 
             ## 版本信息
 
