@@ -1,6 +1,6 @@
 # 致谢 / Credits
 
-本仓库（`as14725836/termux-glibc-mangohud`）的构建脚本、补丁与产物，建立在下面这些上游项目之上。
+本仓库（`as14725836/termux-glibc-wine`）的构建脚本、补丁与产物，建立在下面这些上游项目之上。
 代码与补丁的著作权归各原作者所有；本仓库只做 Termux/glibc + ARM64(EC)/WoW64 场景的适配与集成。
 
 ## Wine / Proton 及其分支

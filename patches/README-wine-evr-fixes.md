@@ -42,7 +42,7 @@ The fix exists in the Wine fork as an ordered series:
 | Commit | Subject | How it reaches a build |
 | --- | --- | --- |
 | `fbbde53` | evr: reject input formats that cannot be rendered | this script |
-| `92e17c2` | evr: bring the EVR video fixes from termux-glibc-mangohud into the source | `fix_evr_dxva2.py`, `fix_evr_mf_samples.py`, `fix_evr_mf_mixer_cpu.py`, `fix_d3d9_stretchrect_sysmem.py` |
+| `92e17c2` | evr: bring the EVR video fixes from termux-glibc-wine（原 termux-glibc-mangohud） into the source | `fix_evr_dxva2.py`, `fix_evr_mf_samples.py`, `fix_evr_mf_mixer_cpu.py`, `fix_d3d9_stretchrect_sysmem.py` |
 | `f47b2d7` | evr: drop the duplicated input-type check from evr.c | net effect of the row above, i.e. this script |
 
 `f47b2d7` only removes the second, duplicated check that `92e17c2` had added to

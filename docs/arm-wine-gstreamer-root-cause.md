@@ -1,6 +1,6 @@
 # ARM wine 解码失败 (hr 0x8007000e) 根因与修复记录
 
-> 适用仓库：`as14725836/termux-glibc-mangohud`（构建 ARM64 WOW64 Wine / Termux glibc 版）
+> 适用仓库：`as14725836/termux-glibc-wine`（构建 ARM64 WOW64 Wine / Termux glibc 版）
 
 ## 症状
 

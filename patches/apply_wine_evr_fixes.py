@@ -4,7 +4,7 @@
 The upstream commits reproduced here are
 
     fbbde53 evr: reject input formats that cannot be rendered
-    92e17c2 evr: bring the EVR video fixes from termux-glibc-mangohud into the source
+    92e17c2 evr: bring the EVR video fixes from termux-glibc-wine（原 termux-glibc-mangohud） into the source
     f47b2d7 evr: drop the duplicated input-type check from evr.c
 
 fbbde53 and f47b2d7 net out to exactly the evr.c that fbbde53 already produced
