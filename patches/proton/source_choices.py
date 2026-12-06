@@ -41,6 +41,21 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/termux-glibc-wine.yml"
 
 
+def sort_branches(names):
+    """Dotted versions descending, then other names in natural A-Z order."""
+    def natural(name):
+        return tuple((1, int(part)) if part.isdigit() else (0, part.casefold())
+                     for part in re.split(r'(\d+)', name))
+
+    def key(name):
+        # Start at a dotted version, so arm64/x86 prefixes cannot outweigh it.
+        match = re.search(r'(?<!\d)\d+\.\d+(?:[._-]\d+)*', name)
+        version = tuple(-int(part) for part in re.findall(r'\d+', match[0])) if match else ()
+        return (0 if match else 1, version + (float('inf'),), natural(name), name)
+
+    return sorted(names, key=key)
+
+
 def branches(repository):
     result = subprocess.run(
         ["git", "ls-remote", "--heads", REPOSITORIES[repository]],
@@ -74,7 +89,7 @@ def render(catalog, defaults=None):
              "        type: choice", "        options:"]
     lines.extend("          - " + quote(repo) for repo in REPOSITORIES)
     for repo, input_name in BRANCH_INPUTS.items():
-        names = catalog[repo]
+        names = sort_branches(catalog[repo])
         default = defaults.get(input_name, PREFERRED_BRANCHES[repo])
         if default not in names:
             default = names[0]

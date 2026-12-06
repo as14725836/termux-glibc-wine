@@ -28,6 +28,19 @@ class SourceChoicesTest(unittest.TestCase):
         self.assertEqual(block.count("          - "), len(choices.REPOSITORIES) * 3)
         self.assertEqual(block.count('default: "main"'), len(choices.REPOSITORIES))
 
+    def test_versions_sort_numerically_descending(self):
+        expected = ['dwproton/11.0-18', 'dwproton/11.0-10', 'dwproton/11.0-9',
+                    'dwproton/11.0', 'dwproton/10.0-26', 'dwproton/9.0-99']
+        self.assertEqual(choices.sort_branches(list(reversed(expected))), expected)
+
+    def test_versions_ignore_prefix_and_unversioned_names_follow(self):
+        names = ['master', 'proton_9.0', 'arm64ec-proton_10.0',
+                 'experimental_11.0', 'main', 'topic10', 'topic2']
+        self.assertEqual(choices.sort_branches(names),
+                         ['experimental_11.0', 'arm64ec-proton_10.0', 'proton_9.0',
+                          'main', 'master', 'topic2', 'topic10'])
+        self.assertEqual(choices.sort_branches(names), choices.sort_branches(reversed(names)))
+
     def test_remote_heads_only_without_truncation(self):
         output = "\n".join(f"abc\trefs/heads/branch/{i:03d}" for i in range(250))
         output += "\nabc\trefs/tags/v1\n"

@@ -27,7 +27,9 @@ Select `proton_repo`, then choose a branch in that repository's dedicated
 branch dropdown. Only the selected repository's branch input is used; leave
 the other branch inputs at their defaults. The native dispatch form shows all
 six dropdowns, because it cannot hide inputs based on another input. Each
-list includes every remote branch from its own repository, without repeated
+list sorts dotted version numbers numerically from largest to smallest, followed by
+unversioned branch names in natural alphabetical order. All remote branches
+from each repository remain included, without repeated
 repository prefixes.
 
 | Repository | Branch input |
