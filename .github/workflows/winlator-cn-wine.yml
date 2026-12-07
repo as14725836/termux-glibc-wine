@@ -1132,10 +1132,10 @@ jobs:
           cd build-wow64
           # machine-id / zoneinfo 已由可选 dwproton 通用补丁统一处理，避免对同一文件叠加路径策略。
           if [ "${DWPROTON_TERMUX_STATUS:-disabled}" != "applied" ]; then
-            TERMUX_MACHINE_ID="$ANDROID_PREFIX/etc/machine-id" \
-            python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_machine_id.py" ..
-            TERMUX_ZONEINFO="$ANDROID_PREFIX/share/zoneinfo" TERMUX_LOCALTIME="$ANDROID_PREFIX/share/zoneinfo/localtime" \
-            python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_zoneinfo.py" ..
+            python3 "${GITHUB_WORKSPACE}/patches/winlator-cn/fix_winlator_machine_id.py" .. \
+              "$ANDROID_PREFIX/etc/machine-id"
+            python3 "${GITHUB_WORKSPACE}/patches/winlator-cn/fix_winlator_zoneinfo.py" .. \
+              "$ANDROID_PREFIX/share/zoneinfo" "$ANDROID_PREFIX/share/zoneinfo/localtime"
           else
             echo "DWProton Termux patchset already handles machine-id and zoneinfo"
           fi
@@ -3489,15 +3489,15 @@ jobs:
 
           # machine-id：/etc/machine-id 与 /var/lib/dbus/machine-id 在 Termux 上读不到，
           # 导致 SID 退化、系统 UUID 全 FF；改指 Termux glibc 路径。
-          TERMUX_MACHINE_ID="$ANDROID_PREFIX/etc/machine-id" \
-            python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_machine_id.py" ..
+          python3 "${GITHUB_WORKSPACE}/patches/winlator-cn/fix_winlator_machine_id.py" .. \
+              "$ANDROID_PREFIX/etc/machine-id"
           # zoneinfo：Wine 默认读 /usr/share/zoneinfo 与 /etc/localtime，
           # Termux 上两者都不存在，导致反复告警
           #   warn:ntdll:get_tz_info_from_zoneinfo_name Could not open
           #   "/usr/share/zoneinfo/Asia/Shanghai"
           # 且 TZ 未设置时 get_system_config_tz_info() 直接失败；改指 glibc 路径。
-          TERMUX_ZONEINFO="$ANDROID_PREFIX/share/zoneinfo" TERMUX_LOCALTIME="$ANDROID_PREFIX/share/zoneinfo/localtime" \
-            python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_zoneinfo.py" ..
+          python3 "${GITHUB_WORKSPACE}/patches/winlator-cn/fix_winlator_zoneinfo.py" .. \
+              "$ANDROID_PREFIX/share/zoneinfo" "$ANDROID_PREFIX/share/zoneinfo/localtime"
           # WINEVMEMMAXSIZE (Pipetto f9224d6b): idempotent anchor inject
           if [ -f ../dlls/ntdll/unix/virtual.c ] && ! grep -q WINEVMEMMAXSIZE ../dlls/ntdll/unix/virtual.c; then
             python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_vmem_max_size.py" .. || echo "WARN: vmem inject"

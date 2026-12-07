@@ -24,10 +24,13 @@
 | `fix_winlator_paths.py` | `patches/wow64/fix_termux_wine_tmp.py` | 默认前缀改为 imagefs；`Z:` 映射改为「任意现有目标 → 目标前缀」（Winlator 树里原值是 `files/rootfs`，原版只匹配 `symlink( "/" ...)` 会 miss）；日志前缀 `[winlator-path]` |
 | `winlator_env_tweaks.py` | `patches/termux-env/termux_env_tweaks.py` | 默认盘符映射前缀改为 imagefs |
 | `inject_winlator_uffd_shm.py` | `patches/wow64/inject_termux_uffd_shm.py` | shm 兜底目录默认改为 imagefs/usr/tmp（注入标记保持 `termux_shm_open` 以保证幂等） |
+| `fix_winlator_machine_id.py` | `patches/wow64/fix_termux_machine_id.py` | 默认目标 → `imagefs/usr/etc/machine-id`；环境变量改为 `WINE_ANDROID_MACHINE_ID` |
+| `fix_winlator_zoneinfo.py` | `patches/wow64/fix_termux_zoneinfo.py` | 默认 → `imagefs/usr/share/zoneinfo`；环境变量改为 `WINE_ANDROID_ZONEINFO` / `WINE_ANDROID_LOCALTIME` |
 | `dns-fix-winlator.patch` | `patches/adapted-11.18/termux-dns-fix.patch` | 仅把 `resolv.conf` 候选路径改为 imagefs，hunk 结构与原补丁一致 |
 
 ## 维护
 
 上游脚本或补丁更新后，用同样的「复制 + 改默认路径」方式重新生成，不要直接改 Termux 版本。
-`machine-id` / `zoneinfo` 两项仍复用 `patches/wow64/` 下的原脚本，通过
-`TERMUX_MACHINE_ID` / `TERMUX_ZONEINFO` / `TERMUX_LOCALTIME` 环境变量指向 imagefs（脚本原生支持，无需改动）。
+
+`winlator-cn-wine.yml` 里所有路径注入都已指向本目录，**不再引用 `patches/wow64/` 或 `patches/termux-env/` 下的任何脚本**；
+目标前缀仍由 workflow 输入 `android_rootfs` 派生，并以位置参数/环境变量显式传入，因此换包名时本目录脚本无需修改。
