@@ -12,10 +12,6 @@ import io, os, re, sys
 src = sys.argv[1] if len(sys.argv) > 1 else os.getcwd()
 done, skip, fail = [], [], []
 
-# 目标运行环境前缀：默认 Termux glibc，可用 WINE_ANDROID_FILES 覆盖
-# （winlator-cn-wine.yml 传 /data/data/com.winlator/files/imagefs）
-ANDROID_FILES = os.environ.get('WINE_ANDROID_FILES', '/data/data/com.termux/files').rstrip('/')
-
 
 def load(rel):
     p = os.path.join(src, rel)
@@ -53,13 +49,10 @@ def tweak_drives():
             changed = True
         else:
             skip.append('server.c(drive_d 锚点未找到)')
-    zm = re.search(r'symlink\(\s*"([^"]*)"\s*,\s*"dosdevices/z:"\s*\);', t)
-    if zm:
-        if zm.group(1) != ANDROID_FILES:
-            t = (t[:zm.start()]
-                 + 'symlink( "%s", "dosdevices/z:" );' % ANDROID_FILES
-                 + t[zm.end():])
-            changed = True
+    if 'symlink( "/", "dosdevices/z:" );' in t:
+        t = t.replace('symlink( "/", "dosdevices/z:" );',
+                      'symlink( "/data/data/com.termux/files", "dosdevices/z:" );', 1)
+        changed = True
     elif 'dosdevices/z:' not in t:
         skip.append('server.c(z: 锚点未找到)')
     if changed:

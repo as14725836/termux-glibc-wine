@@ -1064,7 +1064,7 @@ jobs:
             echo "=== Termux 环境优化 ==="
             PY=python3
             command -v python3 >/dev/null 2>&1 || PY=python
-            WINE_ANDROID_FILES="$ANDROID_ROOTFS" "${PY}" "$GITHUB_WORKSPACE/patches/termux-env/termux_env_tweaks.py" "$PWD" || true
+            "${PY}" "$GITHUB_WORKSPACE/patches/winlator-cn/winlator_env_tweaks.py" "$PWD" || true
           fi
           # Termux / Android /tmp 路径修复
           echo "修复 Termux 路径问题..."
@@ -1145,8 +1145,7 @@ jobs:
           fi
           # Termux: uffd writewatch 禁用 + shm_open -> Termux tmp（Pipetto 270a7ce5 适配，幂等）
           if [ -f ../dlls/ntdll/unix/virtual.c ] && ! grep -q 'termux_shm_open' ../dlls/ntdll/unix/virtual.c; then
-            WINE_ANDROID_TMP="$ANDROID_PREFIX/tmp" \
-              python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_termux_uffd_shm.py" .. || echo "WARN: uffd/shm inject"
+            python3 "${GITHUB_WORKSPACE}/patches/winlator-cn/inject_winlator_uffd_shm.py" .. || echo "WARN: uffd/shm inject"
           fi
           # noexec: 允许 noexec 分区（/sdcard 等）映射回退 read()（Pipetto b0fdd49f 适配，幂等）
           if [ -f ../dlls/ntdll/unix/virtual.c ] && ! grep -q 'noexec relax' ../dlls/ntdll/unix/virtual.c; then
@@ -1351,14 +1350,12 @@ jobs:
                   echo "SKIP: $_up 已存在 init_dns_config（patch11.16 已打过）→ 跳过"
                   continue
                 fi
+                # Winlator-CN 专用补丁：路径已写死为 Winlator rootfs，
+                # 仓库里的 Termux 版 termux-dns-fix.patch 保持不动。
                 _ap="$_u"
                 if [ "$_up" = "termux-dns-fix.patch" ]; then
-                  _ap="/tmp/wine-termux/_termux-dns-fix.patch"
-                  mkdir -p /tmp/wine-termux
-                  sed -e "s|/data/data/com.termux/files/usr/glibc|${ANDROID_PREFIX}|g" \
-                      -e "s|/data/data/com.termux/files|${ANDROID_ROOTFS}|g" \
-                      "$_u" > "$_ap"
-                  echo "winlator 路径适配: $_up -> ${ANDROID_ROOTFS}"
+                  _ap="${GITHUB_WORKSPACE:-$PWD}/patches/winlator-cn/dns-fix-winlator.patch"
+                  [ -f "$_ap" ] || _ap="$_u"
                 fi
                 _out="$(patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_ap" 2>&1)" || true
                 if echo "$_out" | grep -qE 'FAILED|hunk ignored|can.t find file'; then
@@ -3396,14 +3393,12 @@ jobs:
                   echo "SKIP: $_up 已存在 init_dns_config（patch11.16 已打过）→ 跳过"
                   continue
                 fi
+                # Winlator-CN 专用补丁：路径已写死为 Winlator rootfs，
+                # 仓库里的 Termux 版 termux-dns-fix.patch 保持不动。
                 _ap="$_u"
                 if [ "$_up" = "termux-dns-fix.patch" ]; then
-                  _ap="/tmp/wine-termux/_termux-dns-fix.patch"
-                  mkdir -p /tmp/wine-termux
-                  sed -e "s|/data/data/com.termux/files/usr/glibc|${ANDROID_PREFIX}|g" \
-                      -e "s|/data/data/com.termux/files|${ANDROID_ROOTFS}|g" \
-                      "$_u" > "$_ap"
-                  echo "winlator 路径适配: $_up -> ${ANDROID_ROOTFS}"
+                  _ap="${GITHUB_WORKSPACE:-$PWD}/patches/winlator-cn/dns-fix-winlator.patch"
+                  [ -f "$_ap" ] || _ap="$_u"
                 fi
                 _out="$(patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_ap" 2>&1)" || true
                 if echo "$_out" | grep -qE 'FAILED|hunk ignored|can.t find file'; then
@@ -3490,8 +3485,7 @@ jobs:
           # -> "wineserver: mkdir /tmp/.wine-10521: Permission denied"
           # Wine 的 #ifdef __ANDROID__ 只对 bionic 生效，x86_64 glibc 走 #else。
           # 上游 11.16 补丁按行号写，套 Wine 9.0 打不上 → 用内容锚点注入。
-          WINE_ANDROID_TMP="$ANDROID_PREFIX/tmp" WINE_ANDROID_FILES="$ANDROID_ROOTFS" WINE_ANDROID_GLIBC="$ANDROID_PREFIX" \
-            python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_wine_tmp.py" ..
+          python3 "${GITHUB_WORKSPACE}/patches/winlator-cn/fix_winlator_paths.py" ..
 
           # machine-id：/etc/machine-id 与 /var/lib/dbus/machine-id 在 Termux 上读不到，
           # 导致 SID 退化、系统 UUID 全 FF；改指 Termux glibc 路径。
@@ -3510,8 +3504,7 @@ jobs:
           fi
           # Termux: uffd writewatch 禁用 + shm_open -> Termux tmp（Pipetto 270a7ce5 适配，幂等）
           if [ -f ../dlls/ntdll/unix/virtual.c ] && ! grep -q 'termux_shm_open' ../dlls/ntdll/unix/virtual.c; then
-            WINE_ANDROID_TMP="$ANDROID_PREFIX/tmp" \
-              python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_termux_uffd_shm.py" .. || echo "WARN: uffd/shm inject"
+            python3 "${GITHUB_WORKSPACE}/patches/winlator-cn/inject_winlator_uffd_shm.py" .. || echo "WARN: uffd/shm inject"
           fi
           # noexec: 允许 noexec 分区（/sdcard 等）映射回退 read()（Pipetto b0fdd49f 适配，幂等）
           if [ -f ../dlls/ntdll/unix/virtual.c ] && ! grep -q 'noexec relax' ../dlls/ntdll/unix/virtual.c; then
