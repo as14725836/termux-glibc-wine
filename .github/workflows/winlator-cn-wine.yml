@@ -1735,24 +1735,34 @@ jobs:
           PATTERN=/tmp/whp-pattern
           rm -rf "$PATTERN"
           mkdir -p "$PATTERN"
-          if ! command -v wineboot >/dev/null 2>&1; then
+          if ! command -v wine64 >/dev/null 2>&1 && ! command -v wine >/dev/null 2>&1; then
+            sudo dpkg --add-architecture i386 || true
             sudo apt-get update -qq || true
-            sudo apt-get install -y -qq --no-install-recommends wine64 xvfb zstd || \
+            sudo apt-get install -y -qq --no-install-recommends wine64 wine32:i386 xvfb zstd || \
+              sudo apt-get install -y -qq --no-install-recommends wine64 xvfb zstd || \
               sudo apt-get install -y -qq --no-install-recommends wine xvfb zstd || true
           fi
-          if command -v wineboot >/dev/null 2>&1; then
+          WINECMD=""
+          command -v wine64 >/dev/null 2>&1 && WINECMD=wine64
+          if [ -z "$WINECMD" ] && command -v wine >/dev/null 2>&1; then WINECMD=wine; fi
+          if [ -n "$WINECMD" ]; then
             export WINEPREFIX="$PATTERN/.wine"
             export WINEARCH=win64
             export WINEDEBUG=-all
             export WINEDLLOVERRIDES='mscoree,mshtml='
             mkdir -p "$WINEPREFIX"
+            echo "container-pattern: 用 $WINECMD 生成 prefix"
             if command -v xvfb-run >/dev/null 2>&1; then
-              xvfb-run -a wineboot -u || wineboot -u || true
+              xvfb-run -a "$WINECMD" wineboot -u 2>&1 | tail -30 || true
             else
-              wineboot -u || true
+              "$WINECMD" wineboot -u 2>&1 | tail -30 || true
             fi
-            wineserver -w || true
+            "$WINECMD" wineserver -w 2>/dev/null || true
+          else
+            echo "WARN: 未找到 wine64/wine，无法生成 prefix"
           fi
+          # dosdevices 由 Winlator 的 createDosdevicesSymlinks 重建，避免带出 runner 路径
+          rm -rf "$PATTERN/.wine/dosdevices"
           mkdir -p "$PATTERN/.wine/drive_c"
           # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
           # 内容 0 表示“未初始化”，触发首次 wineboot -u
@@ -2694,6 +2704,11 @@ jobs:
 
       - name: 配置并编译 Wine WOW64
         run: |
+          # 把补丁里硬编码的 Termux 路径改写为 Winlator rootfs 路径
+          # （patch11.16/termux-wine-full-*.patch 会把 wineserver 的 temp 目录
+          #   写成 /data/data/com.termux/files/usr/tmp，设备上 chdir Permission denied）
+          bash "${GITHUB_WORKSPACE}/patches/winlator-cn/rewrite_termux_paths.sh" .. \
+            || echo "WARN: rewrite_termux_paths.sh 执行失败"
 
           set -e
 
@@ -3397,24 +3412,34 @@ jobs:
           PATTERN=/tmp/whp-pattern
           rm -rf "$PATTERN"
           mkdir -p "$PATTERN"
-          if ! command -v wineboot >/dev/null 2>&1; then
+          if ! command -v wine64 >/dev/null 2>&1 && ! command -v wine >/dev/null 2>&1; then
+            sudo dpkg --add-architecture i386 || true
             sudo apt-get update -qq || true
-            sudo apt-get install -y -qq --no-install-recommends wine64 xvfb zstd || \
+            sudo apt-get install -y -qq --no-install-recommends wine64 wine32:i386 xvfb zstd || \
+              sudo apt-get install -y -qq --no-install-recommends wine64 xvfb zstd || \
               sudo apt-get install -y -qq --no-install-recommends wine xvfb zstd || true
           fi
-          if command -v wineboot >/dev/null 2>&1; then
+          WINECMD=""
+          command -v wine64 >/dev/null 2>&1 && WINECMD=wine64
+          if [ -z "$WINECMD" ] && command -v wine >/dev/null 2>&1; then WINECMD=wine; fi
+          if [ -n "$WINECMD" ]; then
             export WINEPREFIX="$PATTERN/.wine"
             export WINEARCH=win64
             export WINEDEBUG=-all
             export WINEDLLOVERRIDES='mscoree,mshtml='
             mkdir -p "$WINEPREFIX"
+            echo "container-pattern: 用 $WINECMD 生成 prefix"
             if command -v xvfb-run >/dev/null 2>&1; then
-              xvfb-run -a wineboot -u || wineboot -u || true
+              xvfb-run -a "$WINECMD" wineboot -u 2>&1 | tail -30 || true
             else
-              wineboot -u || true
+              "$WINECMD" wineboot -u 2>&1 | tail -30 || true
             fi
-            wineserver -w || true
+            "$WINECMD" wineserver -w 2>/dev/null || true
+          else
+            echo "WARN: 未找到 wine64/wine，无法生成 prefix"
           fi
+          # dosdevices 由 Winlator 的 createDosdevicesSymlinks 重建，避免带出 runner 路径
+          rm -rf "$PATTERN/.wine/dosdevices"
           mkdir -p "$PATTERN/.wine/drive_c"
           # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
           # 内容 0 表示“未初始化”，触发首次 wineboot -u
