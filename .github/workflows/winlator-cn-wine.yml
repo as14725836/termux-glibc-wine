@@ -851,6 +851,11 @@ jobs:
             echo "DWPROTON_PATCHSET_SHA256=$PATCHSET_SHA256" >> "$GITHUB_ENV"
             echo "DWProton Termux patchset: $PATCHSET_SHA256 (esync backport skipped; native sync preserved)"
           fi
+          # 把补丁里硬编码的 Termux 路径改写为 Winlator rootfs 路径
+          # （否则 wineserver 会把 temp 目录指向 /data/data/com.termux/files/usr/tmp，
+          #   设备上报 chdir ... Permission denied）
+          bash "${GITHUB_WORKSPACE}/patches/winlator-cn/rewrite_termux_paths.sh" "$PWD" \
+            || echo "WARN: rewrite_termux_paths.sh 执行失败"
 
       - name: 实现 D2D DeviceContext 多线程选项
         shell: bash

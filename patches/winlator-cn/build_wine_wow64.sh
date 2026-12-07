@@ -642,6 +642,11 @@ else
   echo "OK: tools/winebuild/build.h 无需补齐"
 fi
 
+# 把补丁里硬编码的 Termux 路径改写为 Winlator rootfs 路径
+# （否则 wine 会把 temp 目录写死成 /data/data/com.termux/files/usr/tmp，
+#   设备上 wineserver 报 chdir ... Permission denied）
+bash "${GITHUB_WORKSPACE}/patches/winlator-cn/rewrite_termux_paths.sh" "$PWD" \
+  || echo "WARN: rewrite_termux_paths.sh 执行失败"
 # 记录源码树绝对路径，供下一步（拆分出的编译步骤）使用
 echo "$PWD" > /tmp/wine_srcdir.txt
 echo "WINE_SRCDIR=$PWD"
