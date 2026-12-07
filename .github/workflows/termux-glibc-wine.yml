@@ -425,6 +425,22 @@ on:
         options:
           - 'false'
           - 'true'
+      apply_font_grayscale:
+        description: 'win32u 字体灰度（true=灰度掩码，KiriKiri 系无彩色毛边；false=完全上游渲染，文字最锐利）'
+        required: false
+        default: 'true'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+      use_winlator_tahoma_bold:
+        description: '用 brunodev85/wine-10.10-custom 的 Tahoma Bold 字模替换源码自带（UI 粗体更实）'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
 
       gst_decoders_version:
         description: 'GStreamer(decoders)版本：作为编译依赖头文件/版本，替代 apt 自带的 1.22.0（来源：termux-glibc-GStreamer Releases）'
@@ -874,10 +890,52 @@ jobs:
             injected|already|skip) ;;
             *) echo "ERROR: d2d1 stroke style injection failed: $_d2d_out" >&2; exit 1 ;;
           esac
-      - name: 应用 win32u 字体灰度渲染（保留 hinting）
+      - name: 替换 Tahoma Bold 字模（brunodev85/wine-10.10-custom）
         shell: bash
+        env:
+          USE_WINLATOR_TAHOMA_BOLD: ${{ github.event.inputs.use_winlator_tahoma_bold || 'false' }}
         run: |
           set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          if [ "${USE_WINLATOR_TAHOMA_BOLD:-false}" != "true" ]; then
+            echo "tahoma bold: skipped (input)"
+            exit 0
+          fi
+          _ttf="$SRC/fonts/tahomabd.ttf"
+          if [ ! -f "$_ttf" ]; then
+            echo "WARN: $_ttf 不存在，保留源码自带字模"
+            exit 0
+          fi
+          _url="https://raw.githubusercontent.com/brunodev85/wine-10.10-custom/master/fonts/tahomabd.ttf"
+          _tmp="$(mktemp)"
+          if curl -fsSL --retry 3 --retry-delay 2 --max-time 90 -o "$_tmp" "$_url" && [ -s "$_tmp" ]; then
+            _old="$(sha256sum "$_ttf" | cut -d' ' -f1)"
+            _new="$(sha256sum "$_tmp" | cut -d' ' -f1)"
+            if [ "$_old" = "$_new" ]; then
+              echo "tahoma bold: already up to date ($_new)"
+            else
+              cp "$_tmp" "$_ttf"
+              echo "tahoma bold: replaced $_old -> $_new"
+            fi
+            echo "TAHOMA_BOLD_SHA256=$_new" >> "$GITHUB_ENV"
+          else
+            echo "WARN: 下载 tahomabd.ttf 失败，保留源码自带字模"
+          fi
+          rm -f "$_tmp"
+      - name: 应用 win32u 字体灰度渲染（保留 hinting）
+        shell: bash
+        env:
+          APPLY_FONT_GRAYSCALE: ${{ github.event.inputs.apply_font_grayscale || 'true' }}
+        run: |
+          set -e
+          if [ "${APPLY_FONT_GRAYSCALE:-true}" != "true" ]; then
+            echo "font grayscale: skipped (upstream rendering)"
+            exit 0
+          fi
           SRC="${WINE_SOURCE_DIR:-}"
           if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
             SRC="$(cat /tmp/wine_srcdir.txt)"
@@ -2724,10 +2782,52 @@ jobs:
             injected|already|skip) ;;
             *) echo "ERROR: d2d1 stroke style injection failed: $_d2d_out" >&2; exit 1 ;;
           esac
-      - name: 应用 win32u 字体灰度渲染（保留 hinting）
+      - name: 替换 Tahoma Bold 字模（brunodev85/wine-10.10-custom）
         shell: bash
+        env:
+          USE_WINLATOR_TAHOMA_BOLD: ${{ github.event.inputs.use_winlator_tahoma_bold || 'false' }}
         run: |
           set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          if [ "${USE_WINLATOR_TAHOMA_BOLD:-false}" != "true" ]; then
+            echo "tahoma bold: skipped (input)"
+            exit 0
+          fi
+          _ttf="$SRC/fonts/tahomabd.ttf"
+          if [ ! -f "$_ttf" ]; then
+            echo "WARN: $_ttf 不存在，保留源码自带字模"
+            exit 0
+          fi
+          _url="https://raw.githubusercontent.com/brunodev85/wine-10.10-custom/master/fonts/tahomabd.ttf"
+          _tmp="$(mktemp)"
+          if curl -fsSL --retry 3 --retry-delay 2 --max-time 90 -o "$_tmp" "$_url" && [ -s "$_tmp" ]; then
+            _old="$(sha256sum "$_ttf" | cut -d' ' -f1)"
+            _new="$(sha256sum "$_tmp" | cut -d' ' -f1)"
+            if [ "$_old" = "$_new" ]; then
+              echo "tahoma bold: already up to date ($_new)"
+            else
+              cp "$_tmp" "$_ttf"
+              echo "tahoma bold: replaced $_old -> $_new"
+            fi
+            echo "TAHOMA_BOLD_SHA256=$_new" >> "$GITHUB_ENV"
+          else
+            echo "WARN: 下载 tahomabd.ttf 失败，保留源码自带字模"
+          fi
+          rm -f "$_tmp"
+      - name: 应用 win32u 字体灰度渲染（保留 hinting）
+        shell: bash
+        env:
+          APPLY_FONT_GRAYSCALE: ${{ github.event.inputs.apply_font_grayscale || 'true' }}
+        run: |
+          set -e
+          if [ "${APPLY_FONT_GRAYSCALE:-true}" != "true" ]; then
+            echo "font grayscale: skipped (upstream rendering)"
+            exit 0
+          fi
           SRC="${WINE_SOURCE_DIR:-}"
           if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
             SRC="$(cat /tmp/wine_srcdir.txt)"
