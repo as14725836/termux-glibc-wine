@@ -27,9 +27,12 @@ import os
 import re
 import sys
 
-TERMUX_TMP = "/data/data/com.termux/files/usr/tmp"
-TERMUX_FILES = "/data/data/com.termux/files"
-TERMUX_GLIBC = "/data/data/com.termux/files/usr/glibc"
+# 目标运行环境可用环境变量覆盖（默认 Termux glibc，行为不变）：
+#   WINE_ANDROID_TMP / WINE_ANDROID_FILES / WINE_ANDROID_GLIBC
+# Winlator-CN 构建会传入 /data/data/com.winlator/files/imagefs/...
+TERMUX_TMP = os.environ.get("WINE_ANDROID_TMP", "/data/data/com.termux/files/usr/tmp").rstrip("/")
+TERMUX_FILES = os.environ.get("WINE_ANDROID_FILES", "/data/data/com.termux/files").rstrip("/")
+TERMUX_GLIBC = os.environ.get("WINE_ANDROID_GLIBC", "/data/data/com.termux/files/usr/glibc").rstrip("/")
 
 TARGETS = [
     ("dlls/ntdll/unix/server.c", "init_server_dir/setup_config_dir"),
@@ -67,18 +70,19 @@ def patch_server_c(path):
         if n:
             log.append("server_dir_sprintf=%d" % n)
 
-    # 3) dosdevices：Z: 指到 / 在 Termux 上等于暴露 Android 根且不可用，
-    #    改成 Termux files；再补一个 D: -> /sdcard（仅新建 prefix 时生效）。
-    if "dosdevices/d:" not in src:
-        m = re.search(r'(?m)^([ \t]*)symlink\(\s*"/"\s*,\s*"dosdevices/z:"\s*\);[ \t]*\n', src)
-        if m:
-            indent = m.group(1)
-            repl = (
-                '%ssymlink( "%s", "dosdevices/z:" );\n'
-                '%ssymlink( "/sdcard", "dosdevices/d:" );\n' % (indent, TERMUX_FILES, indent)
-            )
-            src = src[:m.start()] + repl + src[m.end():]
-            log.append("dosdevices=z,d")
+    # 3) dosdevices：Z: 默认指到 "/"（暴露 Android 根）或其它发行版 rootfs，
+    #    统一改成目标环境前缀；再补一个 D: -> /sdcard（仅新建 prefix 时生效）。
+    m = re.search(r'(?m)^([ \t]*)symlink\(\s*"([^"]*)"\s*,\s*"dosdevices/z:"\s*\);[ \t]*\n', src)
+    if m:
+        indent, cur = m.group(1), m.group(2)
+        if cur != TERMUX_FILES:
+            extra = '' if "dosdevices/d:" in src else \
+                '%ssymlink( "/sdcard", "dosdevices/d:" );\n' % indent
+            src = (src[:m.start()]
+                   + '%ssymlink( "%s", "dosdevices/z:" );\n' % (indent, TERMUX_FILES)
+                   + extra
+                   + src[m.end():])
+            log.append("dosdevices=z%s" % (",d" if extra else ""))
 
     if src == orig:
         return "already" if TERMUX_TMP in orig else "anchor-miss"

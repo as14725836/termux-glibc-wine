@@ -27,6 +27,10 @@ import io
 import os
 import sys
 
+# shm 兜底目录：默认 Termux tmp，可用 WINE_ANDROID_TMP 覆盖
+# （winlator-cn-wine.yml 传 /data/data/com.winlator/files/imagefs/usr/tmp）
+ANDROID_TMP = os.environ.get("WINE_ANDROID_TMP", "/data/data/com.termux/files/usr/tmp").rstrip("/")
+
 REL = "dlls/ntdll/unix/virtual.c"
 SHM_MARK = "termux_shm_open"
 WATCH_MARK = "WINE_ALLOW_UFFD_WRITEWATCH"
@@ -42,7 +46,7 @@ static int __attribute__((unused)) termux_shm_open( const char *name, int oflag,
 {
     const char *dir = getenv( "TMPDIR" );
     char *fname;
-    if (!dir || !dir[0]) dir = "/data/data/com.termux/files/usr/tmp";
+    if (!dir || !dir[0]) dir = "@ANDROID_TMP@";
     asprintf( &fname, "%s/%s", dir, name );
     return open( fname, oflag, mode );
 }
@@ -77,7 +81,7 @@ def inject_shm(src):
     if i < 0:
         return src, "WARN: anchor not found (virtual_ranges)"
     k = src.find("\n", i)
-    src = src[:k + 1] + SHM_BLOCK + src[k + 1:]
+    src = src[:k + 1] + SHM_BLOCK.replace("@ANDROID_TMP@", ANDROID_TMP) + src[k + 1:]
     return src, "OK: shm_open override inserted"
 
 

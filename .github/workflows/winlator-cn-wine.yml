@@ -462,6 +462,12 @@ on:
           - 'true'
           - 'false'
 
+      android_rootfs:
+        description: 'Winlator 运行环境 rootfs 前缀（对齐 hostei33/Wine-Builds 的 winlator 补丁环境）。产物内所有写死路径都指向这里'
+        required: false
+        default: '/data/data/com.winlator/files/imagefs'
+        type: string
+
 env:
   USE_CCACHE: true
   BUILD_DIR: /tmp/build_wine
@@ -470,6 +476,12 @@ env:
   ENABLE_GSTREAMER: ${{ github.event.inputs.enable_gstreamer || 'true' }}
   FFMPEG_PREFIX: /tmp/ffmpeg
   FFMPEG_VER: ${{ github.event.inputs.ffmpeg_version || '8.1.1' }}
+  # ---- Winlator 运行环境（对齐 hostei33/Wine-Builds 的 winlator 补丁环境）----
+  # Android rootfs 前缀：/data/data/com.winlator/files/imagefs
+  # 对应关系：Termux 的 /data/data/com.termux/files -> $ANDROID_ROOTFS
+  #           Termux 的 .../files/usr/glibc 与 .../files/usr -> $ANDROID_PREFIX
+  ANDROID_ROOTFS: ${{ github.event.inputs.android_rootfs || '/data/data/com.winlator/files/imagefs' }}
+  ANDROID_PREFIX: ${{ github.event.inputs.android_rootfs || '/data/data/com.winlator/files/imagefs' }}/usr
 
 permissions:
   contents: write
@@ -1052,7 +1064,7 @@ jobs:
             echo "=== Termux 环境优化 ==="
             PY=python3
             command -v python3 >/dev/null 2>&1 || PY=python
-            "${PY}" "$GITHUB_WORKSPACE/patches/termux-env/termux_env_tweaks.py" "$PWD" || true
+            WINE_ANDROID_FILES="$ANDROID_ROOTFS" "${PY}" "$GITHUB_WORKSPACE/patches/termux-env/termux_env_tweaks.py" "$PWD" || true
           fi
           # Termux / Android /tmp 路径修复
           echo "修复 Termux 路径问题..."
@@ -1066,24 +1078,24 @@ jobs:
             \) \
             -exec grep -l "/tmp" {} \; \
             | xargs -r sed -i \
-              's|/tmp/|/data/data/com.termux/files/usr/tmp/|g'
+              "s|/tmp/|${ANDROID_PREFIX}/tmp/|g"
           find server \
             -type f \
             \( -name "*.c" -o -name "*.h" \) \
             -exec sed -i \
-              's|"/tmp"|"/data/data/com.termux/files/usr/tmp"|g' {} +
+              "s|\"/tmp\"|\"${ANDROID_PREFIX}/tmp\"|g" {} +
           find . \
             -name "file.c" \
             -exec sed -i \
-              's|"/tmp"|"/data/data/com.termux/files/usr/tmp"|g' {} +
+              "s|\"/tmp\"|\"${ANDROID_PREFIX}/tmp\"|g" {} +
           find . \
             -name "loader.c" \
             -exec sed -i \
-              's|"/tmp"|"/data/data/com.termux/files/usr/tmp"|g' {} +
+              "s|\"/tmp\"|\"${ANDROID_PREFIX}/tmp\"|g" {} +
           find . \
             -name "server.c" \
             -exec sed -i \
-              's|"/tmp"|"/data/data/com.termux/files/usr/tmp"|g' {} +
+              "s|\"/tmp\"|\"${ANDROID_PREFIX}/tmp\"|g" {} +
           # 自定义补丁
           PATCH_FILE="$GITHUB_WORKSPACE/0001-ohos-default-to-grayscale-font-antialiasing.patch"
           if [ -f "$PATCH_FILE" ]; then
@@ -1120,7 +1132,9 @@ jobs:
           cd build-wow64
           # machine-id / zoneinfo 已由可选 dwproton 通用补丁统一处理，避免对同一文件叠加路径策略。
           if [ "${DWPROTON_TERMUX_STATUS:-disabled}" != "applied" ]; then
+            TERMUX_MACHINE_ID="$ANDROID_PREFIX/etc/machine-id" \
             python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_machine_id.py" ..
+            TERMUX_ZONEINFO="$ANDROID_PREFIX/share/zoneinfo" TERMUX_LOCALTIME="$ANDROID_PREFIX/share/zoneinfo/localtime" \
             python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_zoneinfo.py" ..
           else
             echo "DWProton Termux patchset already handles machine-id and zoneinfo"
@@ -1131,7 +1145,8 @@ jobs:
           fi
           # Termux: uffd writewatch 禁用 + shm_open -> Termux tmp（Pipetto 270a7ce5 适配，幂等）
           if [ -f ../dlls/ntdll/unix/virtual.c ] && ! grep -q 'termux_shm_open' ../dlls/ntdll/unix/virtual.c; then
-            python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_termux_uffd_shm.py" .. || echo "WARN: uffd/shm inject"
+            WINE_ANDROID_TMP="$ANDROID_PREFIX/tmp" \
+              python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_termux_uffd_shm.py" .. || echo "WARN: uffd/shm inject"
           fi
           # noexec: 允许 noexec 分区（/sdcard 等）映射回退 read()（Pipetto b0fdd49f 适配，幂等）
           if [ -f ../dlls/ntdll/unix/virtual.c ] && ! grep -q 'noexec relax' ../dlls/ntdll/unix/virtual.c; then
@@ -1336,11 +1351,20 @@ jobs:
                   echo "SKIP: $_up 已存在 init_dns_config（patch11.16 已打过）→ 跳过"
                   continue
                 fi
-                _out="$(patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_u" 2>&1)" || true
+                _ap="$_u"
+                if [ "$_up" = "termux-dns-fix.patch" ]; then
+                  _ap="/tmp/wine-termux/_termux-dns-fix.patch"
+                  mkdir -p /tmp/wine-termux
+                  sed -e "s|/data/data/com.termux/files/usr/glibc|${ANDROID_PREFIX}|g" \
+                      -e "s|/data/data/com.termux/files|${ANDROID_ROOTFS}|g" \
+                      "$_u" > "$_ap"
+                  echo "winlator 路径适配: $_up -> ${ANDROID_ROOTFS}"
+                fi
+                _out="$(patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_ap" 2>&1)" || true
                 if echo "$_out" | grep -qE 'FAILED|hunk ignored|can.t find file'; then
                   echo "SKIP: $_up 不兼容"; continue
                 fi
-                patch -p1 --batch --forward --no-backup-if-mismatch < "$_u" >/dev/null 2>&1 && echo "OK: $_up" || echo "SKIP: $_up 失败"
+                patch -p1 --batch --forward --no-backup-if-mismatch < "$_ap" >/dev/null 2>&1 && echo "OK: $_up" || echo "SKIP: $_up 失败"
               done
               _fs=/tmp/wine-termux/inject_fshack_fsr.py
               mkdir -p /tmp/wine-termux
@@ -2400,7 +2424,7 @@ jobs:
           # fsync shm 后备目录：把 getenv("TMPDIR") 失败时的 "/tmp" 改为 Termux tmp
           find . -type f -name "fsync.c" \
             -exec sed -i \
-              's|"/tmp"|"/data/data/com.termux/files/usr/tmp"|g' {} +
+              "s|\"/tmp\"|\"${ANDROID_PREFIX}/tmp\"|g" {} +
           bash "${GITHUB_WORKSPACE}/patches/apply_dwproton_functions.sh" "$PWD" || echo "WARN: function patches skipped"
           # Custom patches
 
@@ -3372,11 +3396,20 @@ jobs:
                   echo "SKIP: $_up 已存在 init_dns_config（patch11.16 已打过）→ 跳过"
                   continue
                 fi
-                _out="$(patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_u" 2>&1)" || true
+                _ap="$_u"
+                if [ "$_up" = "termux-dns-fix.patch" ]; then
+                  _ap="/tmp/wine-termux/_termux-dns-fix.patch"
+                  mkdir -p /tmp/wine-termux
+                  sed -e "s|/data/data/com.termux/files/usr/glibc|${ANDROID_PREFIX}|g" \
+                      -e "s|/data/data/com.termux/files|${ANDROID_ROOTFS}|g" \
+                      "$_u" > "$_ap"
+                  echo "winlator 路径适配: $_up -> ${ANDROID_ROOTFS}"
+                fi
+                _out="$(patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_ap" 2>&1)" || true
                 if echo "$_out" | grep -qE 'FAILED|hunk ignored|can.t find file'; then
                   echo "SKIP: $_up 与当前源码不兼容（hunk 打不上）→ 跳过"
                   echo "$_out" | grep -E 'FAILED|hunk ignored' | head -3 || true
-                elif patch -p1 --batch --forward --no-backup-if-mismatch < "$_u" >/dev/null 2>&1; then
+                elif patch -p1 --batch --forward --no-backup-if-mismatch < "$_ap" >/dev/null 2>&1; then
                   echo "OK  : $_up 已应用"
                 else
                   echo "SKIP: $_up 应用失败 → 跳过"
@@ -3457,24 +3490,28 @@ jobs:
           # -> "wineserver: mkdir /tmp/.wine-10521: Permission denied"
           # Wine 的 #ifdef __ANDROID__ 只对 bionic 生效，x86_64 glibc 走 #else。
           # 上游 11.16 补丁按行号写，套 Wine 9.0 打不上 → 用内容锚点注入。
-          python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_wine_tmp.py" ..
+          WINE_ANDROID_TMP="$ANDROID_PREFIX/tmp" WINE_ANDROID_FILES="$ANDROID_ROOTFS" WINE_ANDROID_GLIBC="$ANDROID_PREFIX" \
+            python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_wine_tmp.py" ..
 
           # machine-id：/etc/machine-id 与 /var/lib/dbus/machine-id 在 Termux 上读不到，
           # 导致 SID 退化、系统 UUID 全 FF；改指 Termux glibc 路径。
-          python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_machine_id.py" ..
+          TERMUX_MACHINE_ID="$ANDROID_PREFIX/etc/machine-id" \
+            python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_machine_id.py" ..
           # zoneinfo：Wine 默认读 /usr/share/zoneinfo 与 /etc/localtime，
           # Termux 上两者都不存在，导致反复告警
           #   warn:ntdll:get_tz_info_from_zoneinfo_name Could not open
           #   "/usr/share/zoneinfo/Asia/Shanghai"
           # 且 TZ 未设置时 get_system_config_tz_info() 直接失败；改指 glibc 路径。
-          python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_zoneinfo.py" ..
+          TERMUX_ZONEINFO="$ANDROID_PREFIX/share/zoneinfo" TERMUX_LOCALTIME="$ANDROID_PREFIX/share/zoneinfo/localtime" \
+            python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_termux_zoneinfo.py" ..
           # WINEVMEMMAXSIZE (Pipetto f9224d6b): idempotent anchor inject
           if [ -f ../dlls/ntdll/unix/virtual.c ] && ! grep -q WINEVMEMMAXSIZE ../dlls/ntdll/unix/virtual.c; then
             python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_vmem_max_size.py" .. || echo "WARN: vmem inject"
           fi
           # Termux: uffd writewatch 禁用 + shm_open -> Termux tmp（Pipetto 270a7ce5 适配，幂等）
           if [ -f ../dlls/ntdll/unix/virtual.c ] && ! grep -q 'termux_shm_open' ../dlls/ntdll/unix/virtual.c; then
-            python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_termux_uffd_shm.py" .. || echo "WARN: uffd/shm inject"
+            WINE_ANDROID_TMP="$ANDROID_PREFIX/tmp" \
+              python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_termux_uffd_shm.py" .. || echo "WARN: uffd/shm inject"
           fi
           # noexec: 允许 noexec 分区（/sdcard 等）映射回退 read()（Pipetto b0fdd49f 适配，幂等）
           if [ -f ../dlls/ntdll/unix/virtual.c ] && ! grep -q 'noexec relax' ../dlls/ntdll/unix/virtual.c; then
