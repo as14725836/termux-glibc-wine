@@ -9,8 +9,7 @@ WINE REGISTRY Version 2
 "TMP"="C:\\users\\xuser\\Temp"
 
 [Software\\Wine] 0
-"Version"="11.18"
-"Build"="wine-11.18"
+"Version"="win10"
 
 [Software\\Wine\\WineDbg] 0
 "ShowCrashDialog"=dword:00000000
