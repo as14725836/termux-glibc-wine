@@ -28,6 +28,29 @@
 | `fix_winlator_zoneinfo.py` | `patches/wow64/fix_termux_zoneinfo.py` | 默认 → `imagefs/usr/share/zoneinfo`；环境变量改为 `WINE_ANDROID_ZONEINFO` / `WINE_ANDROID_LOCALTIME` |
 | `dns-fix-winlator.patch` | `patches/adapted-11.18/termux-dns-fix.patch` | 仅把 `resolv.conf` 候选路径改为 imagefs，hunk 结构与原补丁一致 |
 | `build_wine_wow64.sh` | 从 workflow 的「构建 Wine WOW64」步骤外置 | 该步骤 run 脚本原为 18128 字符（20892 字节），超出 GitHub 单 step 表达式长度上限 21000，导致 `Invalid workflow file`；外置后 step 仅剩一行调用，入参通过 `IN_WINE_BRANCH` / `IN_WINE_VERSION` / `IN_APPLY_DXGI_PATCH` 传入 |
+## 路径改写（rewrite_termux_paths.sh）
+面向 Termux 的补丁会把路径写死，例如 `patches/dwproton/03-tgmux-shm-path.patch`：
+
+```c
+#define WINE_TGMUX_PREFIX         "/data/data/com.termux/files/usr/glibc"
+#define WINE_TGMUX_DEFAULT_TMPDIR "/data/data/com.termux/files/usr/tmp"
+```
+
+装到 Winlator 后 app 无权访问 `com.termux` 目录，wineserver 直接失败：
+
+```
+wine: chdir to /data/data/com.termux/files/usr/tmp/.wine-10698/server-fe34-279e1a : Permission denied
+```
+
+`rewrite_termux_paths.sh <源码目录>` 在**所有补丁打完之后**做一次全局改写：
+
+| 原值 | 改写为 |
+|---|---|
+| `/data/data/com.termux/files/usr/glibc` | `$ANDROID_PREFIX`（`.../imagefs/usr`） |
+| `/data/data/com.termux/files` | `$ANDROID_ROOTFS`（`.../imagefs`） |
+
+调用点两处：`build_wine_wow64.sh` 末尾（Wine job）、`应用 Proton Wine 补丁` 步骤末尾（Proton job）。
+
 ## 打包格式（.whp）
 Winlator-CN 只接受 `.whp` 组件包。依据其源码 `app/src/main/java/com/winlator/Contents/ContentsFragment.java`：
 - 文件名必须以 `.whp` 结尾，且小写后包含 `wine` / `proton`（`FILE_TYPES` 匹配），否则拒绝安装；
