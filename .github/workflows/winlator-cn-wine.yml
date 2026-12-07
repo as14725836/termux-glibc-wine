@@ -838,9 +838,10 @@ jobs:
           echo "DWPROTON_ESYNC_STATUS=unchanged" >> "$GITHUB_ENV"
           if [ "$APPLY_DWPROTON_TERMUX" = "true" ]; then
             if [ "$PROTON_REPO" != "ValveSoftware/Proton" ]; then
-              echo "ERROR: DWProton Termux patch integration is currently validated for ValveSoftware/Proton only" >&2
-              exit 1
-            fi
+              # 非 Valve 仓库（如 WinNative-Emu/proton-wine）上补丁集未验证，跳过而不是阻断构建；
+              # Termux 硬编码路径仍由后面的 rewrite_termux_paths.sh 全局改写。
+              echo "WARN: DWProton Termux patchset is only validated on ValveSoftware/Proton, skip for ${PROTON_REPO}"
+            else
             # 在旧路径/loader 注入器和全局 /tmp 替换前应用；必需组失败即停止。
             bash "${GITHUB_WORKSPACE}/patches/dwproton/apply.sh" "$PWD"
             PATCHSET_SHA256=$(
@@ -850,6 +851,7 @@ jobs:
             )
             echo "DWPROTON_PATCHSET_SHA256=$PATCHSET_SHA256" >> "$GITHUB_ENV"
             echo "DWProton Termux patchset: $PATCHSET_SHA256 (esync backport skipped; native sync preserved)"
+            fi
           fi
           # 把补丁里硬编码的 Termux 路径改写为 Winlator rootfs 路径
           # （否则 wineserver 会把 temp 目录指向 /data/data/com.termux/files/usr/tmp，
