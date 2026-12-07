@@ -394,7 +394,7 @@ on:
           - 'true'
           - 'false'
       enable_termux_env_tweaks:
-        description: 'Termux 环境优化（D:->/sdcard、Z:->Termux 前缀、preloader 判定）'
+        description: '环境优化（D:->/sdcard、Z:->Winlator rootfs、preloader 判定）'
         required: false
         default: 'true'
         type: choice
@@ -1453,8 +1453,8 @@ jobs:
             SAFE_PROTON_BRANCH="dwmain-${SAFE_PROTON_BRANCH}"
           fi
           echo "SAFE_PROTON_BRANCH=$SAFE_PROTON_BRANCH" >> "$GITHUB_ENV"
-          BUILD_NAME="Proton-${SAFE_PROTON_BRANCH}-WoW64"
-          PROTON_RELEASE_TAG="proton-${SAFE_PROTON_BRANCH}-wow64"
+          BUILD_NAME="winlator-cn-Proton-${SAFE_PROTON_BRANCH}-WoW64"
+          PROTON_RELEASE_TAG="winlator-cn-proton-${SAFE_PROTON_BRANCH}-wow64"
           if [ "${DWPROTON_TERMUX_STATUS:-disabled}" = "applied" ]; then
             BUILD_NAME="${BUILD_NAME}-dwtermux"
             PROTON_RELEASE_TAG="${PROTON_RELEASE_TAG}-dwtermux"
@@ -1733,7 +1733,7 @@ jobs:
 
         with:
           # 分支名可能含 '/'（如 dwproton/11.0-14），GitHub artifact 名禁止斜杠
-          name: ${{ env.BUILD_NAME || format('Proton-{0}-WoW64', env.SAFE_PROTON_BRANCH || env.PROTON_BRANCH || 'proton_11.0') }}
+          name: ${{ env.BUILD_NAME || format('winlator-cn-Proton-{0}-WoW64', env.SAFE_PROTON_BRANCH || env.PROTON_BRANCH || 'proton_11.0') }}
 
           path: |
             ${{ github.workspace }}/*.tar.xz
@@ -1759,11 +1759,11 @@ jobs:
           tag_name: ${{ env.PROTON_RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
 
-          name: ${{ env.BUILD_NAME }} (Vulkan & GStreamer for Termux)
+          name: ${{ env.BUILD_NAME }} (Vulkan & GStreamer for Winlator-CN)
 
           body: |
 
-            # Proton ${{ env.SAFE_PROTON_BRANCH || env.PROTON_BRANCH || 'proton_11.0' }} - Termux WOW64
+            # winlator-cn Proton ${{ env.SAFE_PROTON_BRANCH || env.PROTON_BRANCH || 'proton_11.0' }} - Winlator-CN WOW64
 
             ## 版本信息
 
@@ -1780,7 +1780,7 @@ jobs:
             - 构建范围: Wine 组件与 Termux 补丁（x86_64/i386 WoW64）
             - 构建记录: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
             - 架构: True WOW64
-            - 平台: Termux / Android
+            - 平台: Winlator-CN (Android)
             - Vulkan: Enabled
             - GStreamer: Enabled
             - OpenGL: Enabled
@@ -2130,7 +2130,7 @@ jobs:
               git rev-parse --short HEAD
             )"
 
-            BUILD_NAME="wine-${WINE_VERSION_ACTUAL}-${WINE_BRANCH}-wow64"
+            BUILD_NAME="winlator-cn-wine-${WINE_VERSION_ACTUAL}-${WINE_BRANCH}-wow64"
 
           elif [ "$WINE_BRANCH" = "staging" ]; then
 
@@ -2179,7 +2179,7 @@ jobs:
               git rev-parse --short HEAD
             )"
 
-            BUILD_NAME="wine-${WINE_VERSION_ACTUAL}-${COMMIT_HASH}-staging-wow64"
+            BUILD_NAME="winlator-cn-wine-${WINE_VERSION_ACTUAL}-${COMMIT_HASH}-staging-wow64"
 
             PURE_VERSION="$(
               echo "$WINE_VERSION_ACTUAL" \
@@ -2289,7 +2289,7 @@ jobs:
               git rev-parse --short HEAD
             )"
 
-            BUILD_NAME="wine-${WINE_VERSION_ACTUAL}-ge-${COMMIT_HASH}-wow64"
+            BUILD_NAME="winlator-cn-wine-${WINE_VERSION_ACTUAL}-ge-${COMMIT_HASH}-wow64"
 
             echo "GE pin commit: $COMMIT_HASH"
             echo "GE wine 版本: $WINE_VERSION_ACTUAL"
@@ -2334,7 +2334,7 @@ jobs:
               git rev-parse --short HEAD
             )"
 
-            BUILD_NAME="wine-${WINE_VERSION_ACTUAL}-${COMMIT_HASH}-vanilla-wow64"
+            BUILD_NAME="winlator-cn-wine-${WINE_VERSION_ACTUAL}-${COMMIT_HASH}-vanilla-wow64"
 
           elif [ "$WINE_BRANCH" = "proton-9.0-x86_64" ]; then
 
@@ -2360,7 +2360,7 @@ jobs:
               git rev-parse --short HEAD
             )"
 
-            BUILD_NAME="wine-${WINE_VERSION_ACTUAL}-${COMMIT_HASH}-proton-wow64"
+            BUILD_NAME="winlator-cn-wine-${WINE_VERSION_ACTUAL}-${COMMIT_HASH}-proton-wow64"
 
           else
 
@@ -3955,7 +3955,7 @@ jobs:
 
         with:
 
-          name: Wine-${{ env.SAFE_WINE_BRANCH || github.event.inputs.wine_branch || 'staging' }}-${{ env.SAFE_WINE_VERSION || github.event.inputs.wine_version || 'latest' }}-WoW64
+          name: winlator-cn-Wine-${{ env.SAFE_WINE_BRANCH || github.event.inputs.wine_branch || 'staging' }}-${{ env.SAFE_WINE_VERSION || github.event.inputs.wine_version || 'latest' }}-WoW64
 
           path: |
             ${{ github.workspace }}/*.tar.xz
@@ -3978,20 +3978,20 @@ jobs:
         with:
           token: ${{ secrets.RELEASE_TOKEN }}
 
-          tag_name: wine-${{ env.SAFE_WINE_BRANCH || github.event.inputs.wine_branch || 'staging' }}-${{ env.SAFE_WINE_VERSION || github.event.inputs.wine_version || 'latest' }}-wow64
+          tag_name: winlator-cn-wine-${{ env.SAFE_WINE_BRANCH || github.event.inputs.wine_branch || 'staging' }}-${{ env.SAFE_WINE_VERSION || github.event.inputs.wine_version || 'latest' }}-wow64
 
-          name: Wine ${{ github.event.inputs.wine_branch || 'staging' }} ${{ github.event.inputs.wine_version || 'latest' }} (WOW64 with Vulkan & GStreamer for Termux)
+          name: winlator-cn Wine ${{ github.event.inputs.wine_branch || 'staging' }} ${{ github.event.inputs.wine_version || 'latest' }} (WOW64 with Vulkan & GStreamer for Winlator-CN)
 
           body: |
 
-            # Wine WOW64 - Termux
+            # winlator-cn Wine WOW64 - Winlator-CN
 
             ## 版本信息
 
             - Wine 分支: `${{ github.event.inputs.wine_branch || 'staging' }}`
             - Wine 版本: `${{ github.event.inputs.wine_version || 'latest' }}`
             - 架构: True WOW64
-            - 平台: Termux / Android
+            - 平台: Winlator-CN (Android)
             - Vulkan: Enabled
             - OpenGL: Enabled
             - GStreamer: Enabled
