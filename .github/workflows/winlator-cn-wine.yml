@@ -1722,13 +1722,43 @@ jobs:
           mkdir -p "$STAGE"
           mv "wine-package/${PACKAGE_NAME}" "$STAGE/${WINE_DIR}"
 
-          # 最小 wineprefix 模板：创建容器时解压，首次启动会自动 wineboot -u 补全
-          mkdir -p /tmp/whp-pattern/.wine/drive_c
-          if ! command -v zstd >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq zstd
+          # ---- wineprefix 模板（container-pattern）----
+          # 必须是可用的真实 prefix：Winlator 的 setupWineSystemFiles() 会直接读写
+          # .wine/.update-timestamp、system.reg、user.reg，空目录会 NPE。
+          # prefix 骨架与 wine 版本无关，用 runner 自带的 wineboot 生成即可，
+          # 容器首次启动时 wineboot -u 会按实际 wine 版本升级。
+          PATTERN=/tmp/whp-pattern
+          rm -rf "$PATTERN"
+          mkdir -p "$PATTERN"
+          if ! command -v wineboot >/dev/null 2>&1; then
+            sudo apt-get update -qq || true
+            sudo apt-get install -y -qq --no-install-recommends wine64 xvfb zstd || \
+              sudo apt-get install -y -qq --no-install-recommends wine xvfb zstd || true
           fi
-          tar -I 'zstd -19 -T0' -cf "$STAGE/container-pattern-${PKG_VER}.tzst" -C /tmp/whp-pattern .wine
+          if command -v wineboot >/dev/null 2>&1; then
+            export WINEPREFIX="$PATTERN/.wine"
+            export WINEARCH=win64
+            export WINEDEBUG=-all
+            export WINEDLLOVERRIDES='mscoree,mshtml='
+            mkdir -p "$WINEPREFIX"
+            if command -v xvfb-run >/dev/null 2>&1; then
+              xvfb-run -a wineboot -u || wineboot -u || true
+            else
+              wineboot -u || true
+            fi
+            wineserver -w || true
+          fi
+          mkdir -p "$PATTERN/.wine/drive_c"
+          # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
+          # 内容 0 表示“未初始化”，触发首次 wineboot -u
+          printf '0\n' > "$PATTERN/.wine/.update-timestamp"
+          if [ -f "$PATTERN/.wine/system.reg" ]; then
+            echo "container-pattern: 已由 wineboot 生成完整 prefix"
+          else
+            echo "WARN: wineboot 未生成注册表，仅提供最小骨架"
+          fi
+          command -v zstd >/dev/null 2>&1 || sudo apt-get install -y -qq zstd || true
+          tar -I 'zstd -19 -T0' -cf "$STAGE/container-pattern-${PKG_VER}.tzst" -C "$PATTERN" .wine
 
           tar \
             --sort=name \
@@ -3354,13 +3384,43 @@ jobs:
           mkdir -p "$STAGE"
           mv "wine-package/${PACKAGE_NAME}" "$STAGE/${WINE_DIR}"
 
-          # 最小 wineprefix 模板：创建容器时解压，首次启动会自动 wineboot -u 补全
-          mkdir -p /tmp/whp-pattern/.wine/drive_c
-          if ! command -v zstd >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq zstd
+          # ---- wineprefix 模板（container-pattern）----
+          # 必须是可用的真实 prefix：Winlator 的 setupWineSystemFiles() 会直接读写
+          # .wine/.update-timestamp、system.reg、user.reg，空目录会 NPE。
+          # prefix 骨架与 wine 版本无关，用 runner 自带的 wineboot 生成即可，
+          # 容器首次启动时 wineboot -u 会按实际 wine 版本升级。
+          PATTERN=/tmp/whp-pattern
+          rm -rf "$PATTERN"
+          mkdir -p "$PATTERN"
+          if ! command -v wineboot >/dev/null 2>&1; then
+            sudo apt-get update -qq || true
+            sudo apt-get install -y -qq --no-install-recommends wine64 xvfb zstd || \
+              sudo apt-get install -y -qq --no-install-recommends wine xvfb zstd || true
           fi
-          tar -I 'zstd -19 -T0' -cf "$STAGE/container-pattern-${PKG_VER}.tzst" -C /tmp/whp-pattern .wine
+          if command -v wineboot >/dev/null 2>&1; then
+            export WINEPREFIX="$PATTERN/.wine"
+            export WINEARCH=win64
+            export WINEDEBUG=-all
+            export WINEDLLOVERRIDES='mscoree,mshtml='
+            mkdir -p "$WINEPREFIX"
+            if command -v xvfb-run >/dev/null 2>&1; then
+              xvfb-run -a wineboot -u || wineboot -u || true
+            else
+              wineboot -u || true
+            fi
+            wineserver -w || true
+          fi
+          mkdir -p "$PATTERN/.wine/drive_c"
+          # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
+          # 内容 0 表示“未初始化”，触发首次 wineboot -u
+          printf '0\n' > "$PATTERN/.wine/.update-timestamp"
+          if [ -f "$PATTERN/.wine/system.reg" ]; then
+            echo "container-pattern: 已由 wineboot 生成完整 prefix"
+          else
+            echo "WARN: wineboot 未生成注册表，仅提供最小骨架"
+          fi
+          command -v zstd >/dev/null 2>&1 || sudo apt-get install -y -qq zstd || true
+          tar -I 'zstd -19 -T0' -cf "$STAGE/container-pattern-${PKG_VER}.tzst" -C "$PATTERN" .wine
 
           tar \
             --sort=name \

@@ -59,8 +59,26 @@ container-pattern-<ver>.tzst     # 最小 wineprefix 模板（zstd）
 
 **必须带 `container-pattern-<fullVersion>.tzst`**：`ContainerManager.createContainer()` 会调用
 `extractContainerPatternFile()`，非主版本时读取 `installed-wine/container-pattern-<fullVersion>.tzst`，
-解压失败就直接删除容器目录并返回 null（创建容器失败）。本仓库生成的是最小 `.wine/drive_c` 骨架，
-容器首次启动时 `WineUtils` 会执行 `wine wineboot -u` 补全 prefix。
+解压失败就直接删除容器目录并返回 null（创建容器失败）。
+
+该 pattern **必须是真实可用的 wineprefix**，不能是空骨架：
+
+- `WineUtils.isWineprefixWasUpdated()` 直接 `FileUtils.readString(容器/.wine/.update-timestamp)`，
+  文件缺失时 `readString` 返回 null、`new String(null)` 直接抛
+  `NullPointerException: Attempt to get length of null array`（实测 11.2.cn.04 崩溃点）；
+- `setupWineSystemFiles()` 随后还会调 `changeServicesStatus()` / `WineThemeManager.apply()` /
+  `verifyUserRegistry()`，都要读写 `.wine/system.reg`、`.wine/user.reg`。
+
+prefix 骨架与 wine 版本无关，所以 workflow 里用 **runner 自带的 wineboot** 现场生成：
+
+```bash
+WINEPREFIX=/tmp/whp-pattern/.wine WINEARCH=win64 xvfb-run -a wineboot -u
+wineserver -w
+printf '0\n' > /tmp/whp-pattern/.wine/.update-timestamp   # 0 = 未初始化，触发首次 wineboot -u
+```
+
+容器首次启动时 `wineboot -u` 会按实际 wine 版本升级该 prefix，并把 `.update-timestamp` 写成 `disable`。
+
 
 因此打包步骤为：把构建产物目录改名为 `wine-<ver>` / `proton-<ver>`，另生成最小 pattern，
 再用 `tar -I 'xz -T0 -9e' -cf "$BUILD_NAME.whp"` 打成一个 `.whp`；artifact 与 Release 附件均为 `.whp`。
