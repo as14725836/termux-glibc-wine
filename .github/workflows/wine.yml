@@ -1502,6 +1502,57 @@ jobs:
       # windowscodecs JPEG EOI 容错（as14725836/wine@ce32a9ee，所有分支）
       # 截断 JPEG 流插入 fake EOI，避免 WIC 解码整体失败。幂等。
       # ============================================================
+      - name: Replace Tahoma Bold font (brunodev85/wine-10.10-custom)
+        shell: bash
+        env:
+          USE_WINLATOR_TAHOMA_BOLD: ${{ vars.USE_WINLATOR_TAHOMA_BOLD || 'true' }}
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          [ -d "$SRC" ] || { echo "WARN: $SRC 不存在，跳过 Tahoma Bold 替换"; exit 0; }
+          if [ "${USE_WINLATOR_TAHOMA_BOLD:-true}" != "true" ]; then
+            echo "tahoma bold: skipped (input)"
+            exit 0
+          fi
+          _ttf="$SRC/fonts/tahomabd.ttf"
+          if [ ! -f "$_ttf" ]; then
+            echo "WARN: $_ttf 不存在，保留源码自带字模"
+            exit 0
+          fi
+          _url="https://raw.githubusercontent.com/brunodev85/wine-10.10-custom/master/fonts/tahomabd.ttf"
+          _tmp="$(mktemp)"
+          if curl -fsSL --retry 3 --retry-delay 2 --max-time 90 -o "$_tmp" "$_url" && [ -s "$_tmp" ]; then
+            _old="$(sha256sum "$_ttf" | cut -d' ' -f1)"
+            _new="$(sha256sum "$_tmp" | cut -d' ' -f1)"
+            if [ "$_old" = "$_new" ]; then
+              echo "tahoma bold: already up to date ($_new)"
+            else
+              cp "$_tmp" "$_ttf"
+              echo "tahoma bold: replaced $_old -> $_new"
+            fi
+            echo "TAHOMA_BOLD_SHA256=$_new" >> "$GITHUB_ENV"
+          else
+            echo "WARN: 下载 tahomabd.ttf 失败，保留源码自带字模"
+          fi
+          rm -f "$_tmp"
+      - name: Apply win32u font grayscale (hinting kept)
+        shell: bash
+        env:
+          APPLY_FONT_GRAYSCALE: ${{ vars.APPLY_FONT_GRAYSCALE || 'true' }}
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          [ -d "$SRC" ] || { echo "WARN: $SRC 不存在，跳过字体灰度注入"; exit 0; }
+          if [ "${APPLY_FONT_GRAYSCALE:-true}" != "true" ]; then
+            echo "font grayscale: skipped (upstream rendering)"
+            exit 0
+          fi
+          _font_out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_wine_font_grayscale.py" "$SRC" | tail -1)"
+          echo "font grayscale (hinting kept): $_font_out"
+          case "$_font_out" in
+            injected|already|skip) ;;
+            *) echo "ERROR: font grayscale injection failed: $_font_out" >&2; exit 1 ;;
+          esac
       - name: Apply windowscodecs JPEG EOI tolerance (all branches)
         shell: bash
         run: |
