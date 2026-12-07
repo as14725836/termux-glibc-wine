@@ -1,4 +1,9 @@
-"""Coverage and idempotency for the win32u grayscale font default."""
+"""Coverage and idempotency for the win32u grayscale font default.
+
+The injector must override ONLY the subpixel policy.  is_hinting_enabled() has
+to stay byte-identical to upstream: disabling hinting is what made GDI text
+(virtual desktop / menus / dialogs) look pale and blurry.
+"""
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -77,8 +82,14 @@ class FontGrayscaleTest(unittest.TestCase):
 
     def test_wine11_inject_and_idempotent(self):
         out, stdout = self._inject(WINE11)
+        # subpixel policy forced to grayscale
+        self.assertIn("is_subpixel_rendering_enabled", out)
         self.assertIn("return FALSE;", out)
-        self.assertNotIn("pFT_Get_TrueType_Engine_Type", out)
+        self.assertNotIn("FT_Library_SetLcdFilter( NULL, 0 )", out)
+        # hinting must stay untouched (upstream bytecode-interpreter policy)
+        self.assertIn("FT_TRUETYPE_ENGINE_TYPE_PATENTED", out)
+        self.assertIn("pFT_Get_TrueType_Engine_Type", out)
+        self.assertIn("MAKE_FUNCPTR(FT_Get_TrueType_Engine_Type);", out)
         self.assertIn("injected", stdout)
         out2, stdout2 = self._inject(out)
         self.assertEqual(out2, out)
@@ -86,8 +97,8 @@ class FontGrayscaleTest(unittest.TestCase):
 
     def test_wine9_inject_and_idempotent(self):
         out, stdout = self._inject(WINE9)
-        self.assertIn("return FALSE;", out)
         self.assertNotIn("return TRUE;", out)
+        self.assertIn("FT_TRUETYPE_ENGINE_TYPE_PATENTED", out)
         self.assertIn("injected", stdout)
         out2, stdout2 = self._inject(out)
         self.assertEqual(out2, out)

@@ -1,17 +1,23 @@
 # -*- coding: utf-8 -*-
-"""Default GDI glyph masks to smooth grayscale without hinting/subpixel.
+"""Default GDI glyph masks to grayscale, keep upstream hinting.
 
 Equivalent to as14725836/wine@upgrade/dwproton-11.0-17
-  win32u: default GDI glyph masks to grayscale without hinting
+  win32u: default GDI glyph masks to grayscale
 
 Rationale: several 2D engines (KiriKiri/NScripter style) ask Wine for a glyph
 mask via GetGlyphOutline(), then apply their own color + outline.  Wine enables
-LCD subpixel rendering by default on FreeType >= 2.8.1, and GASP can downgrade
-AA to GGO_BITMAP.  The engine then reads the LCD/mono bitmap as a plain
-grayscale mask -> colored fringes / hard horizontal "毛边".
+LCD subpixel rendering by default on FreeType >= 2.8.1, so the returned bitmap
+has per-channel coverage; an engine that reads it as a plain grayscale mask
+then shows colored fringes and horizontal "毛边".  Forcing grayscale fixes that.
 
-This injector replaces the two policy helpers wholesale so it works across
-Wine 9/10/11 trees.  No environment variables are needed at runtime.
+IMPORTANT: hinting is intentionally NOT touched.
+  is_hinting_enabled() is left exactly as upstream (returns TRUE when FreeType
+  uses the TrueType bytecode interpreter).  Disabling hinting makes stems land
+  on fractional pixel positions, so every glyph gets spread over two columns at
+  ~50% coverage: GDI text (wine's own menus / dialogs / virtual desktop) then
+  looks noticeably paler and blurrier than a stock wine build.
+  Grayscale without hinting is the worst of both worlds; grayscale + hinting
+  keeps masks fringe-free AND keeps stems snapped to the pixel grid.
 """
 import re
 import sys
@@ -21,22 +27,9 @@ SUBPIXEL_BODY = '''static BOOL is_subpixel_rendering_enabled( void )
 {
     /* Keep GDI glyph masks in grayscale.  Many 2D engines treat the returned
      * bitmap as a plain alpha mask before adding their own outline/color; LCD
-     * subpixel bitmaps then turn into colored fringes and horizontal fuzz. */
+     * subpixel bitmaps then turn into colored fringes and horizontal fuzz.
+     * Hinting is left untouched so glyph stems stay pixel-aligned. */
     return FALSE;
-}'''
-
-HINTING_BODY = '''static BOOL is_hinting_enabled(void)
-{
-    static int enabled = -1;
-    if (enabled == -1)
-    {
-        /* Some 2D game engines ask Wine for a glyph mask and then apply their
-         * own colors and outline.  Hinting makes those masks more likely to
-         * show hard horizontal artifacts, so keep the default smooth. */
-        enabled = FALSE;
-        TRACE("hinting is %senabled\\n", enabled ? "" : "NOT ");
-    }
-    return enabled;
 }'''
 
 
@@ -102,40 +95,13 @@ def _replace_function(src, name, replacement):
 
 
 def inject(src):
-    changed = False
-    missing = []
-
-    # 1) subpixel rendering -> always off (grayscale masks only).
+    # Only the subpixel policy is overridden.  is_hinting_enabled() and
+    # everything else in win32u/freetype.c stay byte-identical to upstream, so
+    # GDI text keeps the same sharpness as a stock wine build.
     src, st = _replace_function(src, 'is_subpixel_rendering_enabled', SUBPIXEL_BODY)
-    if st == 'injected':
-        changed = True
-    elif st == 'missing':
-        missing.append('is_subpixel_rendering_enabled')
-
-    # 2) hinting -> always off (avoid hard horizontal edges after engine outline).
-    src, st = _replace_function(src, 'is_hinting_enabled', HINTING_BODY)
-    if st == 'injected':
-        changed = True
-    elif st == 'missing':
-        missing.append('is_hinting_enabled')
-
-    # 3) FT_Get_TrueType_Engine_Type now has no caller; drop its dynamic symbol
-    #    so we don't leave an unused static function pointer behind.  Only do
-    #    this if nothing else in the file references it.
-    if 'pFT_Get_TrueType_Engine_Type' in src:
-        rest = src.replace('MAKE_FUNCPTR(FT_Get_TrueType_Engine_Type);', '')
-        rest = rest.replace('    LOAD_FUNCPTR(FT_Get_TrueType_Engine_Type)\n', '')
-        if 'pFT_Get_TrueType_Engine_Type' not in rest:
-            if rest != src:
-                src = rest
-                changed = True
-        # If some other caller remains, leave the symbol alone.
-
-    if missing:
-        return src, 'no-match', missing
-    if changed:
-        return src, 'injected', []
-    return src, 'already', []
+    if st == 'missing':
+        return src, 'no-match', ['is_subpixel_rendering_enabled']
+    return src, ('injected' if st == 'injected' else 'already'), []
 
 
 def main():
