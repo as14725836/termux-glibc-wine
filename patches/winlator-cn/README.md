@@ -80,7 +80,7 @@ printf '0\n' > /tmp/whp-pattern/.wine/.update-timestamp   # 0 = 未初始化，�
 容器首次启动时 `wineboot -u` 会按实际 wine 版本升级该 prefix，并把 `.update-timestamp` 写成 `disable`。
 
 
-因此打包步骤为：把构建产物目录改名为 `wine-<ver>` / `proton-<ver>`，另生成最小 pattern，
+因此打包步骤为：把构建产物目录改名为 `wine-<ver>` / `proton-<ver>`，用 wineboot 生成完整 prefix，
 再用 `tar -I 'xz -T0 -9e' -cf "$BUILD_NAME.whp"` 打成一个 `.whp`；artifact 与 Release 附件均为 `.whp`。
 `.whp` 的**文件名**保留 `winlator-cn` 前缀，包内**目录名**必须是上面那种规范名，两者互不影响。
 
