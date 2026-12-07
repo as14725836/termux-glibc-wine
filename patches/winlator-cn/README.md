@@ -27,6 +27,44 @@
 | `fix_winlator_machine_id.py` | `patches/wow64/fix_termux_machine_id.py` | 默认目标 → `imagefs/usr/etc/machine-id`；环境变量改为 `WINE_ANDROID_MACHINE_ID` |
 | `fix_winlator_zoneinfo.py` | `patches/wow64/fix_termux_zoneinfo.py` | 默认 → `imagefs/usr/share/zoneinfo`；环境变量改为 `WINE_ANDROID_ZONEINFO` / `WINE_ANDROID_LOCALTIME` |
 | `dns-fix-winlator.patch` | `patches/adapted-11.18/termux-dns-fix.patch` | 仅把 `resolv.conf` 候选路径改为 imagefs，hunk 结构与原补丁一致 |
+| `build_wine_wow64.sh` | 从 workflow 的「构建 Wine WOW64」步骤外置 | 该步骤 run 脚本原为 18128 字符（20892 字节），超出 GitHub 单 step 表达式长度上限 21000，导致 `Invalid workflow file`；外置后 step 仅剩一行调用，入参通过 `IN_WINE_BRANCH` / `IN_WINE_VERSION` / `IN_APPLY_DXGI_PATCH` 传入 |
+## 打包格式（.whp）
+Winlator-CN 只接受 `.whp` 组件包。依据其源码 `app/src/main/java/com/winlator/Contents/ContentsFragment.java`：
+- 文件名必须以 `.whp` 结尾，且小写后包含 `wine` / `proton`（`FILE_TYPES` 匹配），否则拒绝安装；
+- 内容**按文件头 magic 判断**压缩类型（XZ 或 ZSTD），与扩展名无关，因此 `.whp` 内部仍是 tar + xz 流；
+- 解压目标为 `files/rootfs/opt/installed-wine/`（`imagefs` 是指向 `rootfs` 的符号链接，所以补丁里写的 imagefs 路径等价）。
+
+包内结构（两件，并列在根）：
+
+```
+wine-<ver>/                      # 组件目录，名字必须合规，见下
+container-pattern-<ver>.tzst     # 最小 wineprefix 模板（zstd）
+```
+
+**组件目录名有硬约束**。`core/WineInfo.java` 的正则是
+
+```
+^(wine|proton)-([0-9.]+)(?:-([0-9.]+))?(?:-(x86|x86_64|arm64ec|x86_64-))?(?:-)?$
+```
+
+不匹配就会 `fromIdentifier()` 回退成主版本 `wine-10.10`，容器实际指向不存在的路径。所以：
+
+| 名字 | 结果 |
+|---|---|
+| `wine-10.4` | ✅ version=10.4 |
+| `proton-11.0` | ✅ version=11.0 |
+| `wine-10.4-x86_64` | ✅ version=10.4, arch=x86_64 |
+| `wine-10.4-wow64` | ❌ 回退主版本 |
+| `winlator-cn-wine-10.4-...` | ❌ 回退主版本 |
+
+**必须带 `container-pattern-<fullVersion>.tzst`**：`ContainerManager.createContainer()` 会调用
+`extractContainerPatternFile()`，非主版本时读取 `installed-wine/container-pattern-<fullVersion>.tzst`，
+解压失败就直接删除容器目录并返回 null（创建容器失败）。本仓库生成的是最小 `.wine/drive_c` 骨架，
+容器首次启动时 `WineUtils` 会执行 `wine wineboot -u` 补全 prefix。
+
+因此打包步骤为：把构建产物目录改名为 `wine-<ver>` / `proton-<ver>`，另生成最小 pattern，
+再用 `tar -I 'xz -T0 -9e' -cf "$BUILD_NAME.whp"` 打成一个 `.whp`；artifact 与 Release 附件均为 `.whp`。
+`.whp` 的**文件名**保留 `winlator-cn` 前缀，包内**目录名**必须是上面那种规范名，两者互不影响。
 
 ## 维护
 

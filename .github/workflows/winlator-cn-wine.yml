@@ -1700,6 +1700,36 @@ jobs:
 
           PACKAGE_NAME="${BUILD_NAME}"
 
+          # ------------------------------------------------------------
+          # Winlator-CN .whp 打包
+          # 组件目录名必须匹配 WineInfo 的
+          #   ^(wine|proton)-([0-9.]+)(?:-([0-9.]+))?(?:-(x86|x86_64|arm64ec))?(?:-)?$
+          # 否则 fromIdentifier() 会回退到主版本 wine-10.10，容器无法使用。
+          # 另外必须带 container-pattern-<fullVersion>.tzst，
+          # 否则 ContainerManager.extractContainerPatternFile() 失败、无法创建容器。
+          # ------------------------------------------------------------
+          PKG_VER="$(printf '%s' "$PACKAGE_NAME" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1 || true)"
+          [ -n "$PKG_VER" ] || PKG_VER="10.0"
+          if printf '%s' "$PACKAGE_NAME" | grep -qi 'proton'; then
+            WINE_DIR="proton-${PKG_VER}"
+          else
+            WINE_DIR="wine-${PKG_VER}"
+          fi
+          echo "Winlator 组件目录名: $WINE_DIR (version=$PKG_VER)"
+
+          STAGE=/tmp/whp-stage
+          rm -rf "$STAGE" /tmp/whp-pattern
+          mkdir -p "$STAGE"
+          mv "wine-package/${PACKAGE_NAME}" "$STAGE/${WINE_DIR}"
+
+          # 最小 wineprefix 模板：创建容器时解压，首次启动会自动 wineboot -u 补全
+          mkdir -p /tmp/whp-pattern/.wine/drive_c
+          if ! command -v zstd >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq zstd
+          fi
+          tar -I 'zstd -19 -T0' -cf "$STAGE/container-pattern-${PKG_VER}.tzst" -C /tmp/whp-pattern .wine
+
           tar \
             --sort=name \
             --mtime='UTC 1970-01-01' \
@@ -1707,11 +1737,12 @@ jobs:
             --group=0 \
             --numeric-owner \
             -I 'xz -T0 -9e' \
-            -cf "$PACKAGE_NAME.tar.xz" \
-            -C wine-package \
-            "$PACKAGE_NAME"
+            -cf "$PACKAGE_NAME.whp" \
+            -C "$STAGE" \
+            "$WINE_DIR" \
+            "container-pattern-${PKG_VER}.tzst"
 
-          ls -lh "$PACKAGE_NAME.tar.xz"
+          ls -lh "$PACKAGE_NAME.whp"
 
       # --------------------------------------------------------
       # Checksum
@@ -1720,7 +1751,7 @@ jobs:
       - name: Generate checksums
         run: |
 
-          sha256sum *.tar.xz > checksums.txt
+          sha256sum *.whp > checksums.txt
 
           cat checksums.txt
 
@@ -1736,7 +1767,7 @@ jobs:
           name: ${{ env.BUILD_NAME || format('winlator-cn-Proton-{0}-WoW64', env.SAFE_PROTON_BRANCH || env.PROTON_BRANCH || 'proton_11.0') }}
 
           path: |
-            ${{ github.workspace }}/*.tar.xz
+            ${{ github.workspace }}/*.whp
             ${{ github.workspace }}/checksums.txt
 
           retention-days: 30
@@ -1800,6 +1831,14 @@ jobs:
             - 移除开发头文件
             - 移除 man/doc
 
+            ## 安装（Winlator-CN）
+
+            本包为 `.whp` 组件包（内部为 tar + xz 流），直接在 Winlator-CN 的
+            「组件管理 → Wine / Proton → 安装」中选择该文件即可。
+            包内为 `wine-<ver>/`（Proton 为 `proton-<ver>/`）+ `container-pattern-<ver>.tzst`，
+            解压到 `files/rootfs/opt/installed-wine/`（`imagefs` 为其符号链接），
+            首次启动容器时自动执行 `wineboot -u` 补全 prefix。
+
             ## 注意
 
             压缩包中的 `BUILD_INFO.txt` 记录源仓库、超级项目提交与实际 Wine 提交。
@@ -1807,7 +1846,7 @@ jobs:
             `share/wine` 等 Wine runtime 数据保持不变。
 
           files: |
-            ${{ github.workspace }}/${{ env.BUILD_NAME }}.tar.xz
+            ${{ github.workspace }}/${{ env.BUILD_NAME }}.whp
             ${{ github.workspace }}/checksums.txt
 
         env:
@@ -3293,6 +3332,36 @@ jobs:
 
           PACKAGE_NAME="${BUILD_NAME}"
 
+          # ------------------------------------------------------------
+          # Winlator-CN .whp 打包
+          # 组件目录名必须匹配 WineInfo 的
+          #   ^(wine|proton)-([0-9.]+)(?:-([0-9.]+))?(?:-(x86|x86_64|arm64ec))?(?:-)?$
+          # 否则 fromIdentifier() 会回退到主版本 wine-10.10，容器无法使用。
+          # 另外必须带 container-pattern-<fullVersion>.tzst，
+          # 否则 ContainerManager.extractContainerPatternFile() 失败、无法创建容器。
+          # ------------------------------------------------------------
+          PKG_VER="$(printf '%s' "$PACKAGE_NAME" | grep -oE '[0-9]+(\.[0-9]+)+' | head -1 || true)"
+          [ -n "$PKG_VER" ] || PKG_VER="10.0"
+          if printf '%s' "$PACKAGE_NAME" | grep -qi 'proton'; then
+            WINE_DIR="proton-${PKG_VER}"
+          else
+            WINE_DIR="wine-${PKG_VER}"
+          fi
+          echo "Winlator 组件目录名: $WINE_DIR (version=$PKG_VER)"
+
+          STAGE=/tmp/whp-stage
+          rm -rf "$STAGE" /tmp/whp-pattern
+          mkdir -p "$STAGE"
+          mv "wine-package/${PACKAGE_NAME}" "$STAGE/${WINE_DIR}"
+
+          # 最小 wineprefix 模板：创建容器时解压，首次启动会自动 wineboot -u 补全
+          mkdir -p /tmp/whp-pattern/.wine/drive_c
+          if ! command -v zstd >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq zstd
+          fi
+          tar -I 'zstd -19 -T0' -cf "$STAGE/container-pattern-${PKG_VER}.tzst" -C /tmp/whp-pattern .wine
+
           tar \
             --sort=name \
             --mtime='UTC 1970-01-01' \
@@ -3300,11 +3369,12 @@ jobs:
             --group=0 \
             --numeric-owner \
             -I 'xz -T0 -9e' \
-            -cf "$PACKAGE_NAME.tar.xz" \
-            -C wine-package \
-            "$PACKAGE_NAME"
+            -cf "$PACKAGE_NAME.whp" \
+            -C "$STAGE" \
+            "$WINE_DIR" \
+            "container-pattern-${PKG_VER}.tzst"
 
-          ls -lh "$PACKAGE_NAME.tar.xz"
+          ls -lh "$PACKAGE_NAME.whp"
 
       # ========================================================
       # Checksum
@@ -3313,7 +3383,7 @@ jobs:
       - name: Generate checksums
         run: |
 
-          sha256sum *.tar.xz > checksums.txt
+          sha256sum *.whp > checksums.txt
 
           cat checksums.txt
 
@@ -3329,7 +3399,7 @@ jobs:
           name: winlator-cn-Wine-${{ env.SAFE_WINE_BRANCH || github.event.inputs.wine_branch || 'staging' }}-${{ env.SAFE_WINE_VERSION || github.event.inputs.wine_version || 'latest' }}-WoW64
 
           path: |
-            ${{ github.workspace }}/*.tar.xz
+            ${{ github.workspace }}/*.whp
             ${{ github.workspace }}/checksums.txt
 
           retention-days: 30
@@ -3383,12 +3453,20 @@ jobs:
             - 移除开发头文件
             - 移除 man/doc
 
+            ## 安装（Winlator-CN）
+
+            本包为 `.whp` 组件包（内部为 tar + xz 流），直接在 Winlator-CN 的
+            「组件管理 → Wine / Proton → 安装」中选择该文件即可。
+            包内为 `wine-<ver>/`（Proton 为 `proton-<ver>/`）+ `container-pattern-<ver>.tzst`，
+            解压到 `files/rootfs/opt/installed-wine/`（`imagefs` 为其符号链接），
+            首次启动容器时自动执行 `wineboot -u` 补全 prefix。
+
             ## 运行时资源
 
             Wine runtime 所需的 `share/wine` 等目录保持不变。
 
           files: |
-            ${{ github.workspace }}/${{ env.BUILD_NAME }}.tar.xz
+            ${{ github.workspace }}/${{ env.BUILD_NAME }}.whp
             ${{ github.workspace }}/checksums.txt
 
         env:
