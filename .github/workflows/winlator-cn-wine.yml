@@ -1728,50 +1728,69 @@ jobs:
           mv "wine-package/${PACKAGE_NAME}" "$STAGE/${WINE_DIR}"
 
           # ---- wineprefix 模板（container-pattern）----
-          # 必须是可用的真实 prefix：Winlator 的 setupWineSystemFiles() 会直接读写
-          # .wine/.update-timestamp、system.reg、user.reg，空目录会 NPE。
-          # prefix 骨架与 wine 版本无关，用 runner 自带的 wineboot 生成即可，
-          # 容器首次启动时 wineboot -u 会按实际 wine 版本升级。
+          # Winlator 要求 pattern 里带合法的 system.reg / user.reg：
+          #   XSDA.extractWinComponentFiles() 会往 system.reg 写注册表键，
+          #   文件不存在时会写出空文件，Wine 报
+          #   "system.reg is not a valid registry file"，
+          #   进而读不到 #arch= 标记，回退成 32 位前缀并拒绝 64 位应用。
+          # 优先用 runner 自带 wine 生成；失败时用仓库内置的最小合法注册表兜底。
           PATTERN=/tmp/whp-pattern
-          rm -rf "$PATTERN"
-          mkdir -p "$PATTERN"
-          if ! command -v wine64 >/dev/null 2>&1 && ! command -v wine >/dev/null 2>&1; then
-            sudo dpkg --add-architecture i386 || true
+          rm -rf "$PATTERN"; mkdir -p "$PATTERN"
+          export WINEPREFIX="$PATTERN/.wine" WINEARCH=win64 WINEDEBUG=-all
+          export WINEDLLOVERRIDES='mscoree,mshtml='
+          mkdir -p "$WINEPREFIX"
+
+          if ! command -v wine >/dev/null 2>&1; then
+            sudo dpkg --add-architecture i386 >/dev/null 2>&1 || true
             sudo apt-get update -qq || true
-            sudo apt-get install -y -qq --no-install-recommends wine64 wine32:i386 xvfb zstd || \
-              sudo apt-get install -y -qq --no-install-recommends wine64 xvfb zstd || \
-              sudo apt-get install -y -qq --no-install-recommends wine xvfb zstd || true
+            sudo apt-get install -y -qq --no-install-recommends wine64 || true
+            sudo apt-get install -y -qq --no-install-recommends wine32:i386 || true
+            sudo apt-get install -y -qq --no-install-recommends xvfb zstd || true
           fi
+
           WINECMD=""
-          command -v wine64 >/dev/null 2>&1 && WINECMD=wine64
-          if [ -z "$WINECMD" ] && command -v wine >/dev/null 2>&1; then WINECMD=wine; fi
+          if command -v wine64 >/dev/null 2>&1; then
+            WINECMD=wine64
+          elif command -v wine >/dev/null 2>&1; then
+            WINECMD=wine
+          fi
+          echo "container-pattern: WINECMD=${WINECMD:-<none>}"
           if [ -n "$WINECMD" ]; then
-            export WINEPREFIX="$PATTERN/.wine"
-            export WINEARCH=win64
-            export WINEDEBUG=-all
-            export WINEDLLOVERRIDES='mscoree,mshtml='
-            mkdir -p "$WINEPREFIX"
-            echo "container-pattern: 用 $WINECMD 生成 prefix"
             if command -v xvfb-run >/dev/null 2>&1; then
               xvfb-run -a "$WINECMD" wineboot -u 2>&1 | tail -30 || true
             else
               "$WINECMD" wineboot -u 2>&1 | tail -30 || true
             fi
             "$WINECMD" wineserver -w 2>/dev/null || true
-          else
-            echo "WARN: 未找到 wine64/wine，无法生成 prefix"
           fi
+
           # dosdevices 由 Winlator 的 createDosdevicesSymlinks 重建，避免带出 runner 路径
-          rm -rf "$PATTERN/.wine/dosdevices"
-          mkdir -p "$PATTERN/.wine/drive_c"
+          rm -rf "$WINEPREFIX/dosdevices"
+          mkdir -p "$WINEPREFIX/drive_c/users/xuser/Temp"
+
+          SEED="${GITHUB_WORKSPACE}/patches/winlator-cn/container-pattern"
+          if [ ! -s "$WINEPREFIX/system.reg" ]; then
+            echo "WARN: wineboot 未生成 system.reg，改用内置最小注册表模板"
+            cp -f "$SEED/system.reg" "$SEED/user.reg" "$WINEPREFIX/" 2>/dev/null || true
+          fi
+          ARCH_LINE="$(grep -m1 '^#arch=' "$WINEPREFIX/system.reg" 2>/dev/null || true)"
+          if [ "$ARCH_LINE" != "#arch=win64" ]; then
+            echo "WARN: pattern 的 arch 不是 win64（${ARCH_LINE:-<none>}），改用内置模板"
+            cp -f "$SEED/system.reg" "$SEED/user.reg" "$WINEPREFIX/" 2>/dev/null || true
+          fi
           # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
           # 内容 0 表示“未初始化”，触发首次 wineboot -u
-          printf '0\n' > "$PATTERN/.wine/.update-timestamp"
-          if [ -f "$PATTERN/.wine/system.reg" ]; then
-            echo "container-pattern: 已由 wineboot 生成完整 prefix"
+          printf '0\n' > "$WINEPREFIX/.update-timestamp"
+
+          if [ -s "$WINEPREFIX/system.reg" ]; then
+            echo "container-pattern: prefix 就绪（$(du -sh "$WINEPREFIX" | cut -f1)）"
+            head -4 "$WINEPREFIX/system.reg"
           else
-            echo "WARN: wineboot 未生成注册表，仅提供最小骨架"
+            echo "FATAL: pattern 里没有 system.reg，容器首次启动必然失败"
+            exit 1
           fi
+          # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
+          # 内容 0 表示“未初始化”，触发首次 wineboot -u
           command -v zstd >/dev/null 2>&1 || sudo apt-get install -y -qq zstd || true
           tar -I 'zstd -19 -T0' -cf "$STAGE/container-pattern-${PKG_VER}.tzst" -C "$PATTERN" .wine
 
@@ -3405,50 +3424,69 @@ jobs:
           mv "wine-package/${PACKAGE_NAME}" "$STAGE/${WINE_DIR}"
 
           # ---- wineprefix 模板（container-pattern）----
-          # 必须是可用的真实 prefix：Winlator 的 setupWineSystemFiles() 会直接读写
-          # .wine/.update-timestamp、system.reg、user.reg，空目录会 NPE。
-          # prefix 骨架与 wine 版本无关，用 runner 自带的 wineboot 生成即可，
-          # 容器首次启动时 wineboot -u 会按实际 wine 版本升级。
+          # Winlator 要求 pattern 里带合法的 system.reg / user.reg：
+          #   XSDA.extractWinComponentFiles() 会往 system.reg 写注册表键，
+          #   文件不存在时会写出空文件，Wine 报
+          #   "system.reg is not a valid registry file"，
+          #   进而读不到 #arch= 标记，回退成 32 位前缀并拒绝 64 位应用。
+          # 优先用 runner 自带 wine 生成；失败时用仓库内置的最小合法注册表兜底。
           PATTERN=/tmp/whp-pattern
-          rm -rf "$PATTERN"
-          mkdir -p "$PATTERN"
-          if ! command -v wine64 >/dev/null 2>&1 && ! command -v wine >/dev/null 2>&1; then
-            sudo dpkg --add-architecture i386 || true
+          rm -rf "$PATTERN"; mkdir -p "$PATTERN"
+          export WINEPREFIX="$PATTERN/.wine" WINEARCH=win64 WINEDEBUG=-all
+          export WINEDLLOVERRIDES='mscoree,mshtml='
+          mkdir -p "$WINEPREFIX"
+
+          if ! command -v wine >/dev/null 2>&1; then
+            sudo dpkg --add-architecture i386 >/dev/null 2>&1 || true
             sudo apt-get update -qq || true
-            sudo apt-get install -y -qq --no-install-recommends wine64 wine32:i386 xvfb zstd || \
-              sudo apt-get install -y -qq --no-install-recommends wine64 xvfb zstd || \
-              sudo apt-get install -y -qq --no-install-recommends wine xvfb zstd || true
+            sudo apt-get install -y -qq --no-install-recommends wine64 || true
+            sudo apt-get install -y -qq --no-install-recommends wine32:i386 || true
+            sudo apt-get install -y -qq --no-install-recommends xvfb zstd || true
           fi
+
           WINECMD=""
-          command -v wine64 >/dev/null 2>&1 && WINECMD=wine64
-          if [ -z "$WINECMD" ] && command -v wine >/dev/null 2>&1; then WINECMD=wine; fi
+          if command -v wine64 >/dev/null 2>&1; then
+            WINECMD=wine64
+          elif command -v wine >/dev/null 2>&1; then
+            WINECMD=wine
+          fi
+          echo "container-pattern: WINECMD=${WINECMD:-<none>}"
           if [ -n "$WINECMD" ]; then
-            export WINEPREFIX="$PATTERN/.wine"
-            export WINEARCH=win64
-            export WINEDEBUG=-all
-            export WINEDLLOVERRIDES='mscoree,mshtml='
-            mkdir -p "$WINEPREFIX"
-            echo "container-pattern: 用 $WINECMD 生成 prefix"
             if command -v xvfb-run >/dev/null 2>&1; then
               xvfb-run -a "$WINECMD" wineboot -u 2>&1 | tail -30 || true
             else
               "$WINECMD" wineboot -u 2>&1 | tail -30 || true
             fi
             "$WINECMD" wineserver -w 2>/dev/null || true
-          else
-            echo "WARN: 未找到 wine64/wine，无法生成 prefix"
           fi
+
           # dosdevices 由 Winlator 的 createDosdevicesSymlinks 重建，避免带出 runner 路径
-          rm -rf "$PATTERN/.wine/dosdevices"
-          mkdir -p "$PATTERN/.wine/drive_c"
+          rm -rf "$WINEPREFIX/dosdevices"
+          mkdir -p "$WINEPREFIX/drive_c/users/xuser/Temp"
+
+          SEED="${GITHUB_WORKSPACE}/patches/winlator-cn/container-pattern"
+          if [ ! -s "$WINEPREFIX/system.reg" ]; then
+            echo "WARN: wineboot 未生成 system.reg，改用内置最小注册表模板"
+            cp -f "$SEED/system.reg" "$SEED/user.reg" "$WINEPREFIX/" 2>/dev/null || true
+          fi
+          ARCH_LINE="$(grep -m1 '^#arch=' "$WINEPREFIX/system.reg" 2>/dev/null || true)"
+          if [ "$ARCH_LINE" != "#arch=win64" ]; then
+            echo "WARN: pattern 的 arch 不是 win64（${ARCH_LINE:-<none>}），改用内置模板"
+            cp -f "$SEED/system.reg" "$SEED/user.reg" "$WINEPREFIX/" 2>/dev/null || true
+          fi
           # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
           # 内容 0 表示“未初始化”，触发首次 wineboot -u
-          printf '0\n' > "$PATTERN/.wine/.update-timestamp"
-          if [ -f "$PATTERN/.wine/system.reg" ]; then
-            echo "container-pattern: 已由 wineboot 生成完整 prefix"
+          printf '0\n' > "$WINEPREFIX/.update-timestamp"
+
+          if [ -s "$WINEPREFIX/system.reg" ]; then
+            echo "container-pattern: prefix 就绪（$(du -sh "$WINEPREFIX" | cut -f1)）"
+            head -4 "$WINEPREFIX/system.reg"
           else
-            echo "WARN: wineboot 未生成注册表，仅提供最小骨架"
+            echo "FATAL: pattern 里没有 system.reg，容器首次启动必然失败"
+            exit 1
           fi
+          # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
+          # 内容 0 表示“未初始化”，触发首次 wineboot -u
           command -v zstd >/dev/null 2>&1 || sudo apt-get install -y -qq zstd || true
           tar -I 'zstd -19 -T0' -cf "$STAGE/container-pattern-${PKG_VER}.tzst" -C "$PATTERN" .wine
 

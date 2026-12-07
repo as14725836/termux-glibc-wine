@@ -1,0 +1,38 @@
+WINE REGISTRY Version 2
+;; All keys relative to \\Machine
+
+#arch=win64
+
+[System\\CurrentControlSet\\Control\\ComputerName\\ComputerName] 0
+"ComputerName"="WINLATOR"
+"ActiveComputerName"="WINLATOR"
+
+[System\\CurrentControlSet\\Control\\Windows] 0
+"CSDVersion"=dword:00000000
+
+[System\\CurrentControlSet\\Control\\Session Manager\\Environment] 0
+"windir"="C:\\windows"
+"SystemRoot"="C:\\windows"
+"TEMP"="C:\\users\\xuser\\Temp"
+"TMP"="C:\\users\\xuser\\Temp"
+
+[System\\CurrentControlSet\\Services\\Eventlog] 0
+"Start"=dword:00000002
+
+[Software\\Microsoft\\Windows NT\\CurrentVersion] 0
+"CurrentVersion"="10.0"
+"CurrentBuild"="19043"
+"CurrentBuildNumber"="19043"
+"ProductName"="Microsoft Windows 10"
+"InstallDate"=dword:60000000
+"RegisteredOwner"="xuser"
+"RegisteredOrganization"=""
+"SystemRoot"="C:\\windows"
+"BuildLab"="19041.vb_release.191206-1406"
+
+[Software\\Wine] 0
+"Version"="11.18"
+"Build"="wine-11.18"
+
+[Software\\Wine\\WineDbg] 0
+"ShowCrashDialog"=dword:00000000

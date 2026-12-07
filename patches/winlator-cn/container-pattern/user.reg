@@ -1,0 +1,26 @@
+WINE REGISTRY Version 2
+;; All keys relative to \\User\\S-1-5-21-0-0-0-1000
+
+#arch=win64
+
+[Environment] 0
+"windir"="C:\\windows"
+"TEMP"="C:\\users\\xuser\\Temp"
+"TMP"="C:\\users\\xuser\\Temp"
+
+[Software\\Wine] 0
+"Version"="11.18"
+"Build"="wine-11.18"
+
+[Software\\Wine\\WineDbg] 0
+"ShowCrashDialog"=dword:00000000
+
+[Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders] 0
+"Desktop"="C:\\users\\xuser\\Desktop"
+"Personal"="C:\\users\\xuser\\Documents"
+"AppData"="C:\\users\\xuser\\AppData\\Roaming"
+"Local AppData"="C:\\users\\xuser\\AppData\\Local"
+
+[Control Panel\\Desktop] 0
+"Wallpaper"=""
+"LogPixels"="96"
