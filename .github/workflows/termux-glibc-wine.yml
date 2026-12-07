@@ -1,13 +1,6 @@
 name: termux-glibc Wine and Proton
 
 on:
-  schedule:
-    # Proton 构建 - 每月1号和15号
-    - cron: '0 0 1,15 * *'
-
-    # Wine 构建 - 每月5号和20号
-    - cron: '0 2 5,20 * *'
-
   workflow_dispatch:
     inputs:
       build_type:
@@ -491,14 +484,7 @@ jobs:
 
     runs-on: ubuntu-24.04
 
-    if: >
-      github.event.inputs.build_type == 'proton'
-      ||
-      (
-        github.event_name == 'schedule'
-        &&
-        github.event.schedule == '0 0 1,15 * *'
-      )
+    if: github.event.inputs.build_type == 'proton'
 
     timeout-minutes: 240
 
@@ -1814,14 +1800,7 @@ jobs:
 
     runs-on: ubuntu-24.04
 
-    if: >
-      github.event.inputs.build_type == 'wine-wow64'
-      ||
-      (
-        github.event_name == 'schedule'
-        &&
-        github.event.schedule == '0 2 5,20 * *'
-      )
+    if: github.event.inputs.build_type == 'wine-wow64'
 
     timeout-minutes: 240
 
