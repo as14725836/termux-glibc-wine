@@ -436,7 +436,7 @@ on:
       use_winlator_tahoma_bold:
         description: '用 brunodev85/wine-10.10-custom 的 Tahoma Bold 字模替换源码自带（UI 粗体更实）'
         required: false
-        default: 'false'
+        default: 'true'
         type: choice
         options:
           - 'true'
@@ -893,7 +893,7 @@ jobs:
       - name: 替换 Tahoma Bold 字模（brunodev85/wine-10.10-custom）
         shell: bash
         env:
-          USE_WINLATOR_TAHOMA_BOLD: ${{ github.event.inputs.use_winlator_tahoma_bold || 'false' }}
+          USE_WINLATOR_TAHOMA_BOLD: ${{ github.event.inputs.use_winlator_tahoma_bold || 'true' }}
         run: |
           set -e
           SRC="${WINE_SOURCE_DIR:-}"
@@ -901,7 +901,7 @@ jobs:
             SRC="$(cat /tmp/wine_srcdir.txt)"
           fi
           [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
-          if [ "${USE_WINLATOR_TAHOMA_BOLD:-false}" != "true" ]; then
+          if [ "${USE_WINLATOR_TAHOMA_BOLD:-true}" != "true" ]; then
             echo "tahoma bold: skipped (input)"
             exit 0
           fi
@@ -2785,7 +2785,7 @@ jobs:
       - name: 替换 Tahoma Bold 字模（brunodev85/wine-10.10-custom）
         shell: bash
         env:
-          USE_WINLATOR_TAHOMA_BOLD: ${{ github.event.inputs.use_winlator_tahoma_bold || 'false' }}
+          USE_WINLATOR_TAHOMA_BOLD: ${{ github.event.inputs.use_winlator_tahoma_bold || 'true' }}
         run: |
           set -e
           SRC="${WINE_SOURCE_DIR:-}"
@@ -2793,7 +2793,7 @@ jobs:
             SRC="$(cat /tmp/wine_srcdir.txt)"
           fi
           [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
-          if [ "${USE_WINLATOR_TAHOMA_BOLD:-false}" != "true" ]; then
+          if [ "${USE_WINLATOR_TAHOMA_BOLD:-true}" != "true" ]; then
             echo "tahoma bold: skipped (input)"
             exit 0
           fi
