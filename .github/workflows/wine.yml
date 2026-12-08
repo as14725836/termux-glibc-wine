@@ -71,7 +71,7 @@ on:
         type: string
       # BEGIN GENERATED: gamenative_branch
       gamenative_branch:
-        description: 'GameNative/proton-wine 分支（共 145 个，按版本降序；wine_branch=proton-gamenative 时生效）'
+        description: 'GameNative/proton-wine 分支（共 147 个，按版本降序；wine_branch=proton-gamenative 时生效）'
         required: false
         default: 'proton_11.0-2'
         type: choice
@@ -172,6 +172,7 @@ on:
           - 'fix/nightwatch-proton-icu-fallback'
           - 'fix/nightwatch-proton-icu-fix-2'
           - 'fix/nms-proton-memory-diag-4'
+          - 'fix/oversized-reserve-39bit-va'
           - 'fix/p5r-proton-pipeline-diagnostic'
           - 'fix/plague-tale-proton-cbc-diagnostic'
           - 'fix/plague-tale-proton-cbc-fix-2'
@@ -196,6 +197,7 @@ on:
           - 'fix/tron-proton-lock-diagnostic'
           - 'fix/tron-proton-lock-transition-diagnostic'
           - 'fix/tron-proton-packed-lock-fix'
+          - 'fix/trust-your-gut-proton-h264-copy'
           - 'fix/vampire-therapist-proton-media-fix'
           - 'fix/vaultbreakers-proton-uia-fix'
           - 'fix/virtual-map-count'
