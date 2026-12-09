@@ -1150,15 +1150,10 @@ jobs:
           # mfasfsrcsnk/mfh264enc/mfmp4srcsnk/msauddecmft/msmpeg2vdec/msvproc/resampledmo/wmadmod）
           # 已存在则按哨兵跳过；打不上仅告警，不阻断构建。
           python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_decoder_registrations.py" .. || echo "WARN: decoder-reg inject"
-          # EVR input format whitelist (wine commits fbbde53 + 92e17c2 + f47b2d7):
-          # evr_render() can only copy ARGB32/RGB32/YUY2/NV12 while
-          # evr_test_input_type() delegates to the mixer, which accepts almost
-          # any subtype, so a YV12 stream connects and every frame is dropped
-          # (black video with working audio). Byte exact git apply first
-          # (11.18-11.23 layout), then a semantic anchor injection for the other
-          # branches (Proton 9.0 / Wine 10.x / 11.17 / 12.x / trees without a
-          # VERSION file). Both are idempotent and a mismatch only warns, so no
-          # branch can fail because of this step.
+          # EVR input format whitelist (fbbde53/92e17c2/f47b2d7): evr_render()
+          # only copies ARGB32/RGB32/YUY2/NV12, so a YV12 stream connects and
+          # every frame is dropped (black video, working audio). git apply first,
+          # then anchor injection; both idempotent, mismatch only warns.
           python3 -B "${GITHUB_WORKSPACE}/patches/apply_wine_evr_fixes.py" .. || echo "WARN: evr-input-format inject"
           # EVR/DXVA2 视频路径补口：播放视频“白屏有声音”（mixer 拒收
           # MFT_MESSAGE_NOTIFY_START_OF_STREAM、RepaintVideo 返回 E_NOTIMPL、
@@ -2398,6 +2393,34 @@ jobs:
               *)        echo "ERROR: CPU topology affinity injection failed ($WINE_BRANCH): $_out" >&2; exit 1 ;;
             esac
           fi
+          # GitHub 单步 run 脚本上限 21000 字符：打补丁/源码修补拆到下一步。
+          # 用 GITHUB_ENV 传递关键变量，下一步在同一源码树继续。
+          {
+            echo "WINE_BRANCH=$WINE_BRANCH"
+            echo "WINE_VERSION=$WINE_VERSION"
+            echo "BUILD_DIR=$BUILD_DIR"
+            echo "SOURCE_DIR=${SOURCE_DIR:-}"
+            echo "WINE_VERSION_ACTUAL=${WINE_VERSION_ACTUAL:-}"
+            echo "COMMIT_HASH=${COMMIT_HASH:-}"
+            echo "BUILD_NAME=${BUILD_NAME:-}"
+            echo "APPLY_DXGI_PATCH=$APPLY_DXGI_PATCH"
+            echo "WINE_SOURCE_TREE=$PWD"
+          } >> "$GITHUB_ENV"
+      - name: 应用 Wine 补丁与源码修补（WOW64）
+        run: |
+          set -e
+          export WINE_BRANCH="${WINE_BRANCH}"
+          export WINE_VERSION="${WINE_VERSION}"
+          export BUILD_DIR="${BUILD_DIR}"
+          export SOURCE_DIR="${SOURCE_DIR}"
+          export WINE_VERSION_ACTUAL="${WINE_VERSION_ACTUAL}"
+          export COMMIT_HASH="${COMMIT_HASH}"
+          export BUILD_NAME="${BUILD_NAME}"
+          export APPLY_DXGI_PATCH="${{ vars.APPLY_DXGI_PATCH || 'true' }}"
+          export LANG=zh_CN.UTF-8
+          export LC_ALL=zh_CN.UTF-8
+          export LANGUAGE=zh_CN:zh:en_US.UTF-8
+          cd "${WINE_SOURCE_TREE}"
           # DWProton 函数补丁（所有源码分支统一尝试，仅兼容者应用）
           # vanilla (wine-mirror/wine 11.0) 无 esync：应用自包含 esync/fsync 补丁
           if [ "$WINE_BRANCH" = "vanilla" ]; then
