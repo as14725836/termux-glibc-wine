@@ -844,6 +844,21 @@ jobs:
             fi
           fi
 
+      - name: 应用 Siglus WMP 视频播放补丁（通用/幂等）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "SKIP: Wine 源码目录未记录"; exit 0; }
+          _res="$(python3 "${GITHUB_WORKSPACE}/patches/apply_wmp_siglus.py" "$SRC" 2>&1 | tail -1)"
+          echo "Siglus WMP patch: $_res"
+          case "$_res" in
+            applied|already|skip:*) ;;
+            *) echo "WARN: unexpected WMP patch result: $_res" ;;
+          esac
       - name: 实现 D2D DeviceContext 多线程选项
         shell: bash
         run: |
@@ -2430,6 +2445,13 @@ jobs:
           echo "当前源码目录: $(pwd)"
 
           echo "构建名称: $BUILD_NAME"
+          # Siglus WMP 视频播放补丁（通用/幂等；对所有 Wine 分支统一尝试）
+          _res="$(python3 "${GITHUB_WORKSPACE}/patches/apply_wmp_siglus.py" "$PWD" 2>&1 | tail -1)"
+          echo "Siglus WMP patch: $_res"
+          case "$_res" in
+            applied|already|skip:*) ;;
+            *) echo "WARN: unexpected WMP patch result: $_res" ;;
+          esac
 
           # imopara2.dll locale hook init 容错（所有源码分支统一尝试）
           # 来自 as14725836/wine@1269136e：忽略已知 locale-hook DLL 的
