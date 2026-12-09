@@ -978,7 +978,12 @@ jobs:
           _out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_winexec_no_input_idle.py" "$SRC" | tail -1)"
           echo "WinExec no input-idle: $_out"
           case "$_out" in
-            injected|already|skip) ;;
+            injected|already) ;;
+            skip)
+              echo "ERROR: WinExec injection skipped (anchor not found); patch NOT applied" >&2
+              echo "       check patches/inject_winexec_no_input_idle.py against this branch" >&2
+              exit 1
+              ;;
             *) echo "ERROR: WinExec patch failed: $_out" >&2; exit 1 ;;
           esac
       - name: 应用 cabinet Compression API（已有实现自动跳过）
@@ -2889,7 +2894,12 @@ jobs:
           _out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_winexec_no_input_idle.py" "$SRC" | tail -1)"
           echo "WinExec no input-idle: $_out"
           case "$_out" in
-            injected|already|skip) ;;
+            injected|already) ;;
+            skip)
+              echo "ERROR: WinExec injection skipped (anchor not found); patch NOT applied" >&2
+              echo "       check patches/inject_winexec_no_input_idle.py against this branch" >&2
+              exit 1
+              ;;
             *) echo "ERROR: WinExec patch failed: $_out" >&2; exit 1 ;;
           esac
       - name: 应用 cabinet Compression API（已有实现自动跳过）
