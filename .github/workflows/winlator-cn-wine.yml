@@ -782,23 +782,6 @@ jobs:
           bash "${GITHUB_WORKSPACE}/patches/winlator-cn/rewrite_termux_paths.sh" "$PWD" \
             || echo "WARN: rewrite_termux_paths.sh 执行失败"
 
-      - name: 应用 Siglus WMP 视频播放补丁（版本自适应/幂等）
-        shell: bash
-        run: |
-          set -e
-          SRC="${WINE_SOURCE_DIR:-}"
-          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
-            SRC="$(cat /tmp/wine_srcdir.txt)"
-          fi
-          [ -n "$SRC" ] || { echo "SKIP: Wine 源码目录未记录"; exit 0; }
-          python3 "${GITHUB_WORKSPACE}/patches/apply_wmp_siglus.py" "$SRC" > /tmp/wmp_patch.log 2>&1 || true
-          cat /tmp/wmp_patch.log
-          _res="$(tail -1 /tmp/wmp_patch.log)"
-          echo "Siglus WMP patch: $_res"
-          case "$_res" in
-            applied|already|partial:*|skip:*) ;;   # 非 applied/already 时脚本自身已输出 ::warning::
-            *) echo "::warning::Siglus WMP patch: unexpected result: $_res" ;;
-          esac
       - name: 实现 D2D DeviceContext 多线程选项
         shell: bash
         run: |
@@ -901,6 +884,30 @@ jobs:
           echo "Wine source: $SRC"
           python3 "${GITHUB_WORKSPACE}/patches/inject_windowscodecs_jpeg_eoi.py" "$SRC"
 
+      - name: 应用 WinExec 不等待 input idle（as14725836/wine 修复）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          # Windows 的 WinExec 创建进程后立即返回；Wine 额外调用
+          # WaitForInputIdle(hProcess, 30000)，会让「启动器 WinExec 后立刻
+          # 通过命名共享节与子进程握手」的程序死锁到子进程轮询超时。
+          _out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_winexec_no_input_idle.py" "$SRC" | tail -1)"
+          echo "WinExec no input-idle: $_out"
+          case "$_out" in
+            injected|already) ;;
+            skip)
+              echo "ERROR: WinExec injection skipped (anchor not found); patch NOT applied" >&2
+              echo "       check patches/inject_winexec_no_input_idle.py against this branch" >&2
+              exit 1
+              ;;
+            *) echo "ERROR: WinExec patch failed: $_out" >&2; exit 1 ;;
+          esac
       - name: 应用 cabinet Compression API（已有实现自动跳过）
         shell: bash
         run: |
@@ -2169,23 +2176,6 @@ jobs:
             *)        echo "WARN: winex11 virtual desktop injection skipped: $_out" ;;
           esac
 
-      - name: 应用 Siglus WMP 视频播放补丁（版本自适应/幂等）
-        shell: bash
-        run: |
-          set -e
-          SRC="${WINE_SOURCE_DIR:-}"
-          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
-            SRC="$(cat /tmp/wine_srcdir.txt)"
-          fi
-          [ -n "$SRC" ] || { echo "SKIP: Wine 源码目录未记录"; exit 0; }
-          python3 "${GITHUB_WORKSPACE}/patches/apply_wmp_siglus.py" "$SRC" > /tmp/wmp_patch.log 2>&1 || true
-          cat /tmp/wmp_patch.log
-          _res="$(tail -1 /tmp/wmp_patch.log)"
-          echo "Siglus WMP patch: $_res"
-          case "$_res" in
-            applied|already|partial:*|skip:*) ;;   # 非 applied/already 时脚本自身已输出 ::warning::
-            *) echo "::warning::Siglus WMP patch: unexpected result: $_res" ;;
-          esac
       - name: 实现 D2D DeviceContext 多线程选项
         shell: bash
         run: |
@@ -2288,6 +2278,30 @@ jobs:
           echo "Wine source: $SRC"
           python3 "${GITHUB_WORKSPACE}/patches/inject_windowscodecs_jpeg_eoi.py" "$SRC"
 
+      - name: 应用 WinExec 不等待 input idle（as14725836/wine 修复）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          # Windows 的 WinExec 创建进程后立即返回；Wine 额外调用
+          # WaitForInputIdle(hProcess, 30000)，会让「启动器 WinExec 后立刻
+          # 通过命名共享节与子进程握手」的程序死锁到子进程轮询超时。
+          _out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_winexec_no_input_idle.py" "$SRC" | tail -1)"
+          echo "WinExec no input-idle: $_out"
+          case "$_out" in
+            injected|already) ;;
+            skip)
+              echo "ERROR: WinExec injection skipped (anchor not found); patch NOT applied" >&2
+              echo "       check patches/inject_winexec_no_input_idle.py against this branch" >&2
+              exit 1
+              ;;
+            *) echo "ERROR: WinExec patch failed: $_out" >&2; exit 1 ;;
+          esac
       - name: 应用 cabinet Compression API（已有实现自动跳过）
         shell: bash
         run: |
