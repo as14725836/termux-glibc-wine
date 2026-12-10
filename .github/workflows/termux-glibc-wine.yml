@@ -711,6 +711,20 @@ jobs:
               *)        echo "ERROR: LdrLoadDll UNICODE_STRING.Length guard failed (proton: $PROTON_BRANCH): $_out" >&2; exit 1 ;;
             esac
           fi
+          # 屏蔽首次 wineboot 初始化时的 mono/gecko 下载提示（所有 Proton 分支，幂等）
+          # 对应 as14725836/termux-glibc-wine 的 mono/gecko 系列提交。
+          MONO_GECKO_DISABLE_PY="$GITHUB_WORKSPACE/patches/bruno/optional/disable_mono_gecko_prompt.py"
+          if [ -f "$MONO_GECKO_DISABLE_PY" ]; then
+            _mg_out="$(python3 "$MONO_GECKO_DISABLE_PY" "$PWD" 2>&1)" || _mg_out="error"
+            printf '%s\n' "$_mg_out"
+            case "$_mg_out" in
+              *already\ disabled*|*disabled\ install_addon\ prompt*) echo "OK: mono/gecko prompt disabled (proton: $PROTON_BRANCH)" ;;
+              *not\ found*|*not\ found;*|*signature\ not\ found*) echo "WARN: mono/gecko prompt disable skipped (proton: $PROTON_BRANCH)" ;;
+              *) echo "WARN: mono/gecko prompt disable failed (proton: $PROTON_BRANCH): $_mg_out" ;;
+            esac
+          else
+            echo "WARN: mono/gecko prompt-disable script missing: $MONO_GECKO_DISABLE_PY"
+          fi
           # 函数补丁先执行；其旧回滚路径不得抹除后面的通用路径策略。
           bash "${GITHUB_WORKSPACE}/patches/apply_dwproton_functions.sh" "$PWD" || echo "WARN: function patches skipped"
           # imopara2.dll locale hook init 容错（所有 Proton 源码分支统一尝试）
@@ -2461,6 +2475,20 @@ jobs:
               skip)     echo "WARN: LdrLoadDll UNICODE_STRING.Length guard skipped (wine: $WINE_BRANCH)" ;;
               *)        echo "ERROR: LdrLoadDll UNICODE_STRING.Length guard failed (wine: $WINE_BRANCH): $_out" >&2; exit 1 ;;
             esac
+          fi
+          # 屏蔽首次 wineboot 初始化时的 mono/gecko 下载提示（所有 Wine 分支，幂等）
+          # 对应 as14725836/termux-glibc-wine 的 mono/gecko 系列提交。
+          MONO_GECKO_DISABLE_PY="$GITHUB_WORKSPACE/patches/bruno/optional/disable_mono_gecko_prompt.py"
+          if [ -f "$MONO_GECKO_DISABLE_PY" ]; then
+            _mg_out="$(python3 "$MONO_GECKO_DISABLE_PY" "$PWD" 2>&1)" || _mg_out="error"
+            printf '%s\n' "$_mg_out"
+            case "$_mg_out" in
+              *already\ disabled*|*disabled\ install_addon\ prompt*) echo "OK: mono/gecko prompt disabled (wine: $WINE_BRANCH)" ;;
+              *not\ found*|*not\ found;*|*signature\ not\ found*) echo "WARN: mono/gecko prompt disable skipped (wine: $WINE_BRANCH)" ;;
+              *) echo "WARN: mono/gecko prompt disable failed (wine: $WINE_BRANCH): $_mg_out" ;;
+            esac
+          else
+            echo "WARN: mono/gecko prompt-disable script missing: $MONO_GECKO_DISABLE_PY"
           fi
           # DWProton 函数补丁（所有源码分支统一尝试，仅兼容者应用）
           # vanilla (wine-mirror/wine 11.0) 无 esync：应用自包含 esync/fsync 补丁
