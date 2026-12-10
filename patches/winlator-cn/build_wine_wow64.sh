@@ -391,6 +391,34 @@ if [ -f "$MONO_GECKO_DISABLE_PY" ]; then
 else
   echo "WARN: mono/gecko 提示屏蔽脚本缺失: $MONO_GECKO_DISABLE_PY"
 fi
+# ---- 注入 brunodev 版 Tahoma Bold 字体（修复 10.15+ 字体发糊） ----
+# 上游 Wine 的 fonts/tahomabd.ttf 是开源替代品（约 137KB），字形粗且渲染发虚；
+# brunodev85/wine-10.10-custom 的 f7d8fa4 提交替换为真正的微软 Tahoma Bold
+#（约 355KB，digitally signed），这是 10.10 字体清晰锐利的原因。该提交是纯
+# 二进制文件，语义补丁引擎无法注入，故在此按资源覆盖。所有分支/版本通用。
+TAHOMA_SRC="${GITHUB_WORKSPACE}/patches/bruno/assets/tahomabd.ttf"
+if [ -f "$TAHOMA_SRC" ]; then
+  TAHOMA_MD5="$(md5sum "$TAHOMA_SRC" | awk '{print $1}')"
+  TAHOMA_DST=""
+  for cand in "$PWD/fonts/tahomabd.ttf" "$BUILD_DIR/wine/fonts/tahomabd.ttf" \
+              "$GITHUB_WORKSPACE/wine/fonts/tahomabd.ttf" \
+              "$GITHUB_WORKSPACE/wine-tkg/fonts/tahomabd.ttf"; do
+    [ -f "$cand" ] && TAHOMA_DST="$cand" && break
+  done
+  if [ -n "$TAHOMA_DST" ]; then
+    if [ "$(md5sum "$TAHOMA_DST" | awk '{print $1}')" != "$TAHOMA_MD5" ]; then
+      cp -f "$TAHOMA_SRC" "$TAHOMA_DST" \
+        && echo "OK: 已注入 Tahoma Bold 字体 ($TAHOMA_DST)" \
+        || echo "WARN: Tahoma Bold 字体注入失败，继续构建"
+    else
+      echo "OK: Tahoma Bold 字体已是目标版本，跳过"
+    fi
+  else
+    echo "WARN: 未找到 fonts/tahomabd.ttf，跳过字体注入"
+  fi
+else
+  echo "WARN: Tahoma Bold 字体资源缺失: $TAHOMA_SRC"
+fi
 # imopara2.dll locale hook init 容错（所有源码分支统一尝试）
 # 来自 as14725836/wine@1269136e：忽略已知 locale-hook DLL 的
 # DllMain inline-hook 初始化失败，避免整个进程被中止。
