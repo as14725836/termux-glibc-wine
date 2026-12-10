@@ -799,6 +799,23 @@ jobs:
             applied|already|partial:*|skip:*) ;;
             *) echo "::warning::Siglus WMP patch: unexpected result: $_res" ;;
           esac
+      - name: 验证 bruno 逐分支补丁集
+        shell: bash
+        run: |
+          set -e
+          PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
+          # 结构验证（所有分支补丁必须格式正确、无冲突标记/构建垃圾）
+          "$PY" "${GITHUB_WORKSPACE}/patches/verify_bruno_patches.py"
+          # 对当前源码树做 apply 验证（报告本分支对应的补丁是否匹配）
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          if [ -n "$SRC" ] && [ -d "$SRC/.git" ]; then
+            "$PY" "${GITHUB_WORKSPACE}/patches/verify_bruno_patches.py" "$SRC"
+          else
+            echo "SKIP: 当前源码树未记录，跳过 apply 验证"
+          fi
       - name: 实现 D2D DeviceContext 多线程选项
         shell: bash
         run: |
@@ -2210,6 +2227,23 @@ jobs:
             applied|already|partial:*|skip:*) ;;
             *) echo "::warning::Siglus WMP patch: unexpected result: $_res" ;;
           esac
+      - name: 验证 bruno 逐分支补丁集
+        shell: bash
+        run: |
+          set -e
+          PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
+          # 结构验证（所有分支补丁必须格式正确、无冲突标记/构建垃圾）
+          "$PY" "${GITHUB_WORKSPACE}/patches/verify_bruno_patches.py"
+          # 对当前源码树做 apply 验证（报告本分支对应的补丁是否匹配）
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          if [ -n "$SRC" ] && [ -d "$SRC/.git" ]; then
+            "$PY" "${GITHUB_WORKSPACE}/patches/verify_bruno_patches.py" "$SRC"
+          else
+            echo "SKIP: 当前源码树未记录，跳过 apply 验证"
+          fi
       - name: 实现 D2D DeviceContext 多线程选项
         shell: bash
         run: |
