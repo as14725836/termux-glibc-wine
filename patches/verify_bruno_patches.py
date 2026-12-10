@@ -57,6 +57,25 @@ else:
     if fail == 0:
         print("  OK   all commit diffs well-formed (no conflicts/junk)")
 
+# check targeted per-branch patches if present
+tdir = os.path.join(PDIR, "targeted")
+if os.path.isdir(tdir):
+    tman_path = os.path.join(tdir, "MANIFEST.json")
+    if os.path.isfile(tman_path):
+        tman = json.load(open(tman_path, encoding="utf-8"))
+        print("== targeted patches check ==")
+        for branch, info in tman.get("branches", {}).items():
+            p = os.path.join(tdir, info["patch"])
+            if not os.path.isfile(p):
+                print("  FAIL", branch, "missing", info["patch"]); fail += 1; continue
+            data = open(p, "rb").read()
+            ok = b"diff --git a/" in data and b"\n<<<<<<<" not in data and b"autom4te.cache" not in data
+            print("  %-20s %-22s %8dB %s" % (branch, info["patch"], len(data),
+                  "OK" if ok else "FAIL",))
+            if not ok: fail += 1
+            elif info.get("apply_check") != "PASS":
+                print("     WARN manifest apply_check =", info.get("apply_check"))
+
 if SRC and os.path.isdir(SRC):
     if os.path.isfile(engine):
         print("== semantic scan against", SRC, "==")
