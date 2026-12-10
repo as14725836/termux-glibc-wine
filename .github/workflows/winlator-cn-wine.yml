@@ -1074,7 +1074,7 @@ jobs:
             \) \
             -exec grep -l "/tmp" {} \; \
             | xargs -r sed -i \
-              "s|/tmp/|${ANDROID_PREFIX}/tmp/|g"
+              "\%${ANDROID_ROOTFS}%! s|/tmp/|${ANDROID_PREFIX}/tmp/|g"
           find server \
             -type f \
             \( -name "*.c" -o -name "*.h" \) \
