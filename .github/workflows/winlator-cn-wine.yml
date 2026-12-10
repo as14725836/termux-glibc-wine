@@ -906,24 +906,18 @@ jobs:
             injected|already|skip) ;;
             *) echo "ERROR: font grayscale injection failed: $_font_out" >&2; exit 1 ;;
           esac
-      - name: 应用字体独立 DPI（字体 ${WINE_FONT_DPI:-120} / 系统保持 96）
+      - name: 应用字体独立 DPI（字体 120 / 系统保持 96）
         shell: bash
-        env:
-          WINE_FONT_DPI: ${{ vars.WINE_FONT_DPI || '120' }}
         run: |
           set -e
-          if [ "${WINE_FONT_DPI:-120}" = "96" ] || [ -z "${WINE_FONT_DPI:-}" ]; then
-            echo "font-only DPI: skipped (same as system DPI 96)"
-            exit 0
-          fi
           SRC="${WINE_SOURCE_DIR:-}"
           if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
             SRC="$(cat /tmp/wine_srcdir.txt)"
           fi
           [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
           echo "Wine source: $SRC"
-          _dpi_out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_wine_font_dpi.py" "$SRC" "${WINE_FONT_DPI}" | tail -1)"
-          echo "font-only DPI ${WINE_FONT_DPI}: $_dpi_out"
+          _dpi_out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_wine_font_dpi.py" "$SRC" 120 | tail -1)"
+          echo "font-only DPI 120: $_dpi_out"
           case "$_dpi_out" in
             injected|already|skip) ;;
             *) echo "ERROR: font-only DPI injection failed: $_dpi_out" >&2; exit 1 ;;
@@ -2376,24 +2370,18 @@ jobs:
             injected|already|skip) ;;
             *) echo "ERROR: font grayscale injection failed: $_font_out" >&2; exit 1 ;;
           esac
-      - name: 应用字体独立 DPI（字体 ${WINE_FONT_DPI:-120} / 系统保持 96）
+      - name: 应用字体独立 DPI（字体 120 / 系统保持 96）
         shell: bash
-        env:
-          WINE_FONT_DPI: ${{ vars.WINE_FONT_DPI || '120' }}
         run: |
           set -e
-          if [ "${WINE_FONT_DPI:-120}" = "96" ] || [ -z "${WINE_FONT_DPI:-}" ]; then
-            echo "font-only DPI: skipped (same as system DPI 96)"
-            exit 0
-          fi
           SRC="${WINE_SOURCE_DIR:-}"
           if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
             SRC="$(cat /tmp/wine_srcdir.txt)"
           fi
           [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
           echo "Wine source: $SRC"
-          _dpi_out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_wine_font_dpi.py" "$SRC" "${WINE_FONT_DPI}" | tail -1)"
-          echo "font-only DPI ${WINE_FONT_DPI}: $_dpi_out"
+          _dpi_out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_wine_font_dpi.py" "$SRC" 120 | tail -1)"
+          echo "font-only DPI 120: $_dpi_out"
           case "$_dpi_out" in
             injected|already|skip) ;;
             *) echo "ERROR: font-only DPI injection failed: $_dpi_out" >&2; exit 1 ;;
