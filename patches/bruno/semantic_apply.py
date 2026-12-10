@@ -25,10 +25,20 @@ CTX_MIN = 2          # min number of old-side context lines to attempt fuzzy mat
 # Wine/Proton; injecting it on modern trees would be both redundant and unsafe.
 SKIP_COMMITS = ('00_',)
 
-# Semantic rules: single-line fixes whose target code is stable across versions.
-# Currently empty; hunk engine + upstream-already covers the rest. Add here only
-# for fixes whose exact idiom persists in modern Wine and fails hunk matching.
+# SEMANTIC_RULES: multi-version stable one-line fixes applied after diff hunks.
+# Rule tuple: (path_regex, line_regex, replacement_lines, guard_substring).
+# Insert a `return FALSE` at the very top of install_addon() to disable the
+# mono/gecko download prompt shown during prefix initialization. Matches all
+# branches (vanilla/staging/ge/tkg/p90).
 SEMANTIC_RULES = [
+    (
+        r'dlls/appwiz\.cpl/addons\.c$',
+        r'^BOOL install_addon\(addon_t addon_type\)$',
+        'BOOL install_addon(addon_t addon_type)\n{\n'
+        '    /* winlator-cn: skip mono/gecko download prompt on prefix init */\n'
+        '    return FALSE;',
+        'winlator-cn: skip mono/gecko',
+    ),
 ]
 
 
@@ -221,7 +231,13 @@ def apply_semantic_rules(root, mem):
                 indent = m.group(1) if m.groups() else ''
                 repl = new_t.replace('\\1', indent)
                 new_lines = repl.split('\n')
-                mem[path] = lines[:i] + new_lines + lines[i+1:]
+                end = i + 1
+                # If the replacement reproduces the original next line (e.g. the opening
+                # brace of a function), consume that original line to avoid dupes.
+                if (end < len(lines) and lines[end].strip() == '{'
+                        and any(nl.strip() == '{' for nl in new_lines)):
+                    end += 1
+                mem[path] = lines[:i] + new_lines + lines[end:]
                 applied.append(path + ': ' + guard)
                 break
     return applied
