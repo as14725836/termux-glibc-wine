@@ -1,42 +1,25 @@
 {
   "source": "https://github.com/as14725836/wine-10.10-custom (brunodev85/BrunoSX, 48 custom commits after initial import)",
   "generated": "2026-12-10",
-  "note": "Per-branch adapted patches. Each patch is the git diff of all brunodev85 commits that apply cleanly (whole-patch dry-run, fuzz=3) to that branch's base tree. Failed commits are skipped to keep the source self-consistent; many are already implemented upstream. Each patch is verified to apply cleanly to its clean base tree.",
-  "branches": {
-    "vanilla": {
-      "base": "wine-10.10 (e680101f24 initial import)",
-      "patch": "vanilla1010.patch",
-      "applied": 47, "skipped": 0
-    },
-    "staging": {
-      "base": "wine-10.20 tag",
-      "patch": "staging1020.patch",
-      "applied": 34, "skipped": 13
-    },
-    "ge-proton": {
-      "base": "ValveSoftware/wine @ 0be231deb686bc9c9dd15dae836baa5b3b02150e (Wine 11.0 GE pin)",
-      "patch": "ge1100.patch",
-      "applied": 24, "skipped": 23
-    },
-    "staging-tkg": {
-      "base": "Kron4ek/wine-tkg master (Wine 11.23)",
-      "patch": "tkg1123.patch",
-      "applied": 24, "skipped": 23
-    },
-    "staging-tkg-fsync": {
-      "base": "Kron4ek/wine-tkg fsync branch (Wine 11.23)",
-      "patch": "tkg1123.patch",
-      "applied": 24, "skipped": 23
-    },
-    "proton-9.0-x86_64": {
-      "base": "Pipetto-crypto/wine proton-9.0-x86_64 (Wine 9.0)",
-      "patch": "p90.patch",
-      "applied": 21, "skipped": 26
-    }
+  "strategy": "semantic_hunk_engine",
+  "note": "All 47 custom commits are adapted to EVERY branch via a cross-version semantic hunk engine (semantic_apply.py). It locates each unified-diff hunk by fuzzy context/anchor matching, tolerating line-number drift and small upstream rewrites. Idempotent, warning-only (never blocks the build). 00_ esync is skipped (already upstream). 4 binary-only icon commits are handled by separate resource injectors. On the vanilla 10.10 baseline the engine reproduces 123/137 changed text files byte-for-byte identical to brunodev HEAD; the remaining 14 are esync/winebus (upstream-provided) or one redundant deleted helper.",
+  "engine": "patches/bruno/semantic_apply.py",
+  "commits_dir": "patches/bruno/commits/",
+  "injected_commits": 42,
+  "skipped": {
+    "00_7463c7fa27": "esync already provided by upstream Wine/Proton",
+    "10_133d0b16c5": "shell32 binary icon resources (separate resource injector)",
+    "17_b9f76cf039": "user32 binary icons",
+    "18_d465cd0e13": "comctl32 binary icons",
+    "19_27e859628f": "inetcpl binary icons"
   },
-  "skipped_notable": [
-    "Tahoma Bold font (binary-only commit f7d8fa47, handled separately by use_winlator_tahoma_bold)",
-    "esync integration (00_7463c7fa) - already provided by patches/dwproton/* and vanilla esync patch",
-    "winebus Winlator bus (39_c507e3fa) - 19 files, conflicts on non-10.10 trees"
-  ]
+  "legacy_branch_patches": {
+    "_note": "Retained from the earlier exact-match approach; no longer used by the build script. Superseded by semantic_apply.py.",
+    "vanilla": "vanilla1010.patch",
+    "staging": "staging1020.patch",
+    "ge-proton": "ge1100.patch",
+    "staging-tkg": "tkg1123.patch",
+    "staging-tkg-fsync": "tkg1123.patch",
+    "proton-9.0-x86_64": "p90.patch"
+  }
 }
