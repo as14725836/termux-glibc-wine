@@ -884,6 +884,17 @@ jobs:
             echo "WARN: 下载 tahomabd.ttf 失败，保留源码自带字模"
           fi
           rm -f "$_tmp"
+      - name: 屏蔽 Mono/Gecko 安装提示（appwiz install_addon）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          python3 "${GITHUB_WORKSPACE}/patches/bruno/optional/disable_mono_gecko_prompt.py" "$SRC"
       - name: 应用 win32u 字体灰度渲染（保留 hinting）
         shell: bash
         env:
@@ -2348,6 +2359,17 @@ jobs:
             echo "WARN: 下载 tahomabd.ttf 失败，保留源码自带字模"
           fi
           rm -f "$_tmp"
+      - name: 屏蔽 Mono/Gecko 安装提示（appwiz install_addon）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          python3 "${GITHUB_WORKSPACE}/patches/bruno/optional/disable_mono_gecko_prompt.py" "$SRC"
       - name: 应用 win32u 字体灰度渲染（保留 hinting）
         shell: bash
         env:
