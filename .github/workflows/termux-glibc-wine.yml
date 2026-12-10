@@ -812,6 +812,21 @@ jobs:
             applied|already|partial:*|skip:*) ;;   # 非 applied/already 时脚本自身已输出 ::warning::
             *) echo "::warning::Siglus WMP patch: unexpected result: $_res" ;;
           esac
+      - name: Apply ntdll RtlLengthSid NULL guard patch (universal/idempotent)
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "SKIP: wine srcdir not recorded"; exit 0; }
+          _res="$(python3 "${GITHUB_WORKSPACE}/patches/apply_rtllengthsid_null_guard.py" "$SRC" 2>&1 | tail -1)"
+          echo "RtlLengthSid NULL guard: $_res"
+          case "$_res" in
+            applied|already|skip:*) ;;
+            *) echo "WARN: unexpected RtlLengthSid result: $_res" ;;
+          esac
       - name: 实现 D2D DeviceContext 多线程选项
         shell: bash
         run: |
@@ -2401,6 +2416,15 @@ jobs:
           case "$_res" in
             applied|already|partial:*|skip:*) ;;   # 非 applied/already 时脚本自身已输出 ::warning::
             *) echo "::warning::Siglus WMP patch: unexpected result: $_res" ;;
+          esac
+          # ntdll RtlLengthSid NULL guard (universal/idempotent, all wine branches)
+          # SiglusEngine OP under box64/wow64 calls RtlLengthSid(NULL);
+          # RtlSubAuthorityCountSid(NULL) derefs 0x1 -> SIGSEGV.
+          _res="$(python3 "${GITHUB_WORKSPACE}/patches/apply_rtllengthsid_null_guard.py" "$PWD" 2>&1 | tail -1)"
+          echo "RtlLengthSid NULL guard: $_res"
+          case "$_res" in
+            applied|already|skip:*) ;;
+            *) echo "WARN: unexpected RtlLengthSid result: $_res" ;;
           esac
 
           # imopara2.dll locale hook init 容错（所有源码分支统一尝试）

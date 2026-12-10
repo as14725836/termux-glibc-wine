@@ -1,0 +1,18 @@
+From: termux-glibc-wine compatibility
+Subject: ntdll: guard RtlLengthSid against NULL SID (box64/wow64 OP crash)
+
+--- a/dlls/ntdll/sec.c
++++ b/dlls/ntdll/sec.c
+@@ -299,10 +299,12 @@
+  * RETURNS
+  *  The size, in bytes, of pSid.
+  */
+ DWORD WINAPI RtlLengthSid(PSID pSid)
+ {
++	/* Box64/wow64 callers can pass a NULL SID; do not fault while sizing it. */
++	if (!pSid) return 0;
+ 	return RtlLengthRequiredSid(*RtlSubAuthorityCountSid(pSid));
+ }
+ 
+ /**************************************************************************
+  *                 RtlInitializeSid			[NTDLL.@]
