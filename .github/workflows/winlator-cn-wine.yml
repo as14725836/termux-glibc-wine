@@ -2386,6 +2386,22 @@ jobs:
             injected|already|skip) ;;
             *) echo "ERROR: font-only DPI injection failed: $_dpi_out" >&2; exit 1 ;;
           esac
+      - name: 应用 virtual.c 内存对齐容错（Android 39-bit / Wine 11.x set_mem_area_state）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          _v_out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_virtual_align.py" "$SRC" | tail -1)"
+          echo "virtual.c align guard: $_v_out"
+          case "$_v_out" in
+            injected|already|skip) ;;
+            *) echo "ERROR: virtual.c align guard injection failed: $_v_out" >&2; exit 1 ;;
+          esac
       - name: 应用 windowscodecs JPEG 截断流容错（as14725836/wine@ce32a9ee）
         shell: bash
         run: |
