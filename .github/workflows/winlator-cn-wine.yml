@@ -1824,8 +1824,8 @@ jobs:
             cp -f "$SEED/system.reg" "$SEED/user.reg" "$WINEPREFIX/" 2>/dev/null || true
           fi
           # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
-          # 内容 0 表示“未初始化”，触发首次 wineboot -u
-          printf '0\n' > "$WINEPREFIX/.update-timestamp"
+          # 内容必须为非0（wineboot 用 strtoul 比对 wine.inf mtime=0，相等会跳过字体注册）；1 强制首次 wineboot 重新注册字体
+          printf '1\n' > "$WINEPREFIX/.update-timestamp"
 
           if [ -s "$WINEPREFIX/system.reg" ]; then
             echo "container-pattern: prefix 就绪（$(du -sh "$WINEPREFIX" | cut -f1)）"
@@ -1835,7 +1835,7 @@ jobs:
             exit 1
           fi
           # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
-          # 内容 0 表示“未初始化”，触发首次 wineboot -u
+          # 内容必须为非0（wineboot 用 strtoul 比对 wine.inf mtime=0，相等会跳过字体注册）；1 强制首次 wineboot 重新注册字体
           command -v zstd >/dev/null 2>&1 || sudo apt-get install -y -qq zstd || true
           tar -I 'zstd -19 -T0' -cf "$STAGE/container-pattern-${PKG_VER}.tzst" -C "$PATTERN" .wine
 
@@ -3640,8 +3640,8 @@ jobs:
             cp -f "$SEED/system.reg" "$SEED/user.reg" "$WINEPREFIX/" 2>/dev/null || true
           fi
           # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
-          # 内容 0 表示“未初始化”，触发首次 wineboot -u
-          printf '0\n' > "$WINEPREFIX/.update-timestamp"
+          # 内容必须为非0（wineboot 用 strtoul 比对 wine.inf mtime=0，相等会跳过字体注册）；1 强制首次 wineboot 重新注册字体
+          printf '1\n' > "$WINEPREFIX/.update-timestamp"
 
           if [ -s "$WINEPREFIX/system.reg" ]; then
             echo "container-pattern: prefix 就绪（$(du -sh "$WINEPREFIX" | cut -f1)）"
@@ -3651,7 +3651,7 @@ jobs:
             exit 1
           fi
           # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
-          # 内容 0 表示“未初始化”，触发首次 wineboot -u
+          # 内容必须为非0（wineboot 用 strtoul 比对 wine.inf mtime=0，相等会跳过字体注册）；1 强制首次 wineboot 重新注册字体
           command -v zstd >/dev/null 2>&1 || sudo apt-get install -y -qq zstd || true
           tar -I 'zstd -19 -T0' -cf "$STAGE/container-pattern-${PKG_VER}.tzst" -C "$PATTERN" .wine
 
