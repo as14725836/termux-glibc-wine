@@ -719,7 +719,7 @@ jobs:
             printf '%s\n' "$_mg_out"
             case "$_mg_out" in
               *already\ disabled*|*disabled\ install_addon\ prompt*) echo "OK: mono/gecko prompt disabled (proton: $PROTON_BRANCH)" ;;
-              *not\ found*|*not\ found;*|*signature\ not\ found*) echo "WARN: mono/gecko prompt disable skipped (proton: $PROTON_BRANCH)" ;;
+              *"not found"*|*"not found;"*|*"signature not found"*) echo "WARN: mono/gecko prompt disable skipped (proton: $PROTON_BRANCH)" ;;
               *) echo "WARN: mono/gecko prompt disable failed (proton: $PROTON_BRANCH): $_mg_out" ;;
             esac
           else
@@ -2508,7 +2508,7 @@ jobs:
             printf '%s\n' "$_mg_out"
             case "$_mg_out" in
               *already\ disabled*|*disabled\ install_addon\ prompt*) echo "OK: mono/gecko prompt disabled (wine: $WINE_BRANCH)" ;;
-              *not\ found*|*not\ found;*|*signature\ not\ found*) echo "WARN: mono/gecko prompt disable skipped (wine: $WINE_BRANCH)" ;;
+              *"not found"*|*"not found;"*|*"signature not found"*) echo "WARN: mono/gecko prompt disable skipped (wine: $WINE_BRANCH)" ;;
               *) echo "WARN: mono/gecko prompt disable failed (wine: $WINE_BRANCH): $_mg_out" ;;
             esac
           else
