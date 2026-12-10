@@ -767,7 +767,7 @@ jobs:
             fi
           fi
 
-      - name: 应用 Siglus WMP 视频播放补丁（通用/幂等）
+      - name: 应用 Siglus WMP 视频播放补丁（版本自适应/幂等）
         shell: bash
         run: |
           set -e
@@ -779,8 +779,8 @@ jobs:
           _res="$(python3 "${GITHUB_WORKSPACE}/patches/apply_wmp_siglus.py" "$SRC" 2>&1 | tail -1)"
           echo "Siglus WMP patch: $_res"
           case "$_res" in
-            applied|already|skip:*) ;;
-            *) echo "WARN: unexpected WMP patch result: $_res" ;;
+            applied|already|partial:*|skip:*) ;;   # 非 applied/already 时脚本自身已输出 ::warning::
+            *) echo "::warning::Siglus WMP patch: unexpected result: $_res" ;;
           esac
       - name: 实现 D2D DeviceContext 多线程选项
         shell: bash
@@ -2363,12 +2363,12 @@ jobs:
           echo "当前源码目录: $(pwd)"
 
           echo "构建名称: $BUILD_NAME"
-          # Siglus WMP 视频播放补丁（通用/幂等；对所有 Wine 分支统一尝试）
+          # Siglus WMP 视频播放补丁（版本自适应：按源码指纹选补丁变体，hunk 级兜底；对所有 Wine 分支统一尝试）
           _res="$(python3 "${GITHUB_WORKSPACE}/patches/apply_wmp_siglus.py" "$PWD" 2>&1 | tail -1)"
           echo "Siglus WMP patch: $_res"
           case "$_res" in
-            applied|already|skip:*) ;;
-            *) echo "WARN: unexpected WMP patch result: $_res" ;;
+            applied|already|partial:*|skip:*) ;;   # 非 applied/already 时脚本自身已输出 ::warning::
+            *) echo "::warning::Siglus WMP patch: unexpected result: $_res" ;;
           esac
 
           # imopara2.dll locale hook init 容错（所有源码分支统一尝试）
