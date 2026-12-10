@@ -697,6 +697,20 @@ jobs:
         run: |
           set -e
           cd "$WINE_SOURCE_DIR"
+          # 让 LdrLoadDll/LdrGetDllHandleEx 尊重 UNICODE_STRING.Length，
+          # 避免加壳器传入非 NUL 结尾 DLL 名时被读成带尾随垃圾的路径。
+          _inj="$GITHUB_WORKSPACE/patches/inject_ldrdll_unicode_length.py"
+          if [ -f "$_inj" ] && [ -f dlls/ntdll/loader.c ]; then
+            _out="$(python3 "$_inj" "$PWD" 2>&1)" || _out="error"
+            printf '%s\n' "$_out"
+            _res="$(printf '%s\n' "$_out" | tail -n 1)"
+            case "$_res" in
+              injected) echo "OK: LdrLoadDll UNICODE_STRING.Length guard injected (proton: $PROTON_BRANCH)" ;;
+              already)  echo "OK(already): LdrLoadDll UNICODE_STRING.Length guard present (proton: $PROTON_BRANCH)" ;;
+              skip)     echo "WARN: LdrLoadDll UNICODE_STRING.Length guard skipped (proton: $PROTON_BRANCH)" ;;
+              *)        echo "ERROR: LdrLoadDll UNICODE_STRING.Length guard failed (proton: $PROTON_BRANCH): $_out" >&2; exit 1 ;;
+            esac
+          fi
           # 函数补丁先执行；其旧回滚路径不得抹除后面的通用路径策略。
           bash "${GITHUB_WORKSPACE}/patches/apply_dwproton_functions.sh" "$PWD" || echo "WARN: function patches skipped"
           # imopara2.dll locale hook init 容错（所有 Proton 源码分支统一尝试）
@@ -2434,6 +2448,20 @@ jobs:
           export LC_ALL=zh_CN.UTF-8
           export LANGUAGE=zh_CN:zh:en_US.UTF-8
           cd "${WINE_SOURCE_TREE}"
+          # 让 LdrLoadDll/LdrGetDllHandleEx 尊重 UNICODE_STRING.Length，
+          # 避免加壳器传入非 NUL 结尾 DLL 名时被读成带尾随垃圾的路径。
+          _inj="$GITHUB_WORKSPACE/patches/inject_ldrdll_unicode_length.py"
+          if [ -f "$_inj" ] && [ -f dlls/ntdll/loader.c ]; then
+            _out="$(python3 "$_inj" "$PWD" 2>&1)" || _out="error"
+            printf '%s\n' "$_out"
+            _res="$(printf '%s\n' "$_out" | tail -n 1)"
+            case "$_res" in
+              injected) echo "OK: LdrLoadDll UNICODE_STRING.Length guard injected (wine: $WINE_BRANCH)" ;;
+              already)  echo "OK(already): LdrLoadDll UNICODE_STRING.Length guard present (wine: $WINE_BRANCH)" ;;
+              skip)     echo "WARN: LdrLoadDll UNICODE_STRING.Length guard skipped (wine: $WINE_BRANCH)" ;;
+              *)        echo "ERROR: LdrLoadDll UNICODE_STRING.Length guard failed (wine: $WINE_BRANCH): $_out" >&2; exit 1 ;;
+            esac
+          fi
           # DWProton 函数补丁（所有源码分支统一尝试，仅兼容者应用）
           # vanilla (wine-mirror/wine 11.0) 无 esync：应用自包含 esync/fsync 补丁
           if [ "$WINE_BRANCH" = "vanilla" ]; then
