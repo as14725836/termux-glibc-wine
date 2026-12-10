@@ -915,6 +915,26 @@ jobs:
             skip)     echo "WARN: LdrLoadDll UNICODE_STRING.Length guard skipped ($SRC)" ;;
             *)        echo "ERROR: LdrLoadDll UNICODE_STRING.Length guard failed: $_out" >&2; exit 1 ;;
           esac
+      - name: 让壁纸随分辨率铺满（对齐 10.10 定制版，所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          _inj="${GITHUB_WORKSPACE}/patches/inject_wallpaper_stretch.py"
+          [ -f "$_inj" ] || { echo "ERROR: inject_wallpaper_stretch.py 缺失"; exit 1; }
+          _out="$(python3 "$_inj" "$SRC" 2>&1)" || _out="error"
+          printf '%s\n' "$_out"
+          _res="$(printf '%s\n' "$_out" | tail -n 1)"
+          case "$_res" in
+            injected) echo "OK: wallpaper stretch injected ($SRC)" ;;
+            already)  echo "OK(already): wallpaper stretch present ($SRC)" ;;
+            skip)     echo "WARN: wallpaper stretch skipped, user32 desktop.c missing ($SRC)" ;;
+            *)        echo "ERROR: wallpaper stretch failed: $_out" >&2; exit 1 ;;
+          esac
       - name: 应用 win32u 字体灰度渲染（保留 hinting）
         shell: bash
         env:
@@ -2409,6 +2429,26 @@ jobs:
             already)  echo "OK(already): LdrLoadDll UNICODE_STRING.Length guard present ($SRC)" ;;
             skip)     echo "WARN: LdrLoadDll UNICODE_STRING.Length guard skipped ($SRC)" ;;
             *)        echo "ERROR: LdrLoadDll UNICODE_STRING.Length guard failed: $_out" >&2; exit 1 ;;
+          esac
+      - name: 让壁纸随分辨率铺满（对齐 10.10 定制版，所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          _inj="${GITHUB_WORKSPACE}/patches/inject_wallpaper_stretch.py"
+          [ -f "$_inj" ] || { echo "ERROR: inject_wallpaper_stretch.py 缺失"; exit 1; }
+          _out="$(python3 "$_inj" "$SRC" 2>&1)" || _out="error"
+          printf '%s\n' "$_out"
+          _res="$(printf '%s\n' "$_out" | tail -n 1)"
+          case "$_res" in
+            injected) echo "OK: wallpaper stretch injected ($SRC)" ;;
+            already)  echo "OK(already): wallpaper stretch present ($SRC)" ;;
+            skip)     echo "WARN: wallpaper stretch skipped, user32 desktop.c missing ($SRC)" ;;
+            *)        echo "ERROR: wallpaper stretch failed: $_out" >&2; exit 1 ;;
           esac
       - name: 应用 win32u 字体灰度渲染（保留 hinting）
         shell: bash
