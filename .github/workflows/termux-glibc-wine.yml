@@ -776,7 +776,9 @@ jobs:
             SRC="$(cat /tmp/wine_srcdir.txt)"
           fi
           [ -n "$SRC" ] || { echo "SKIP: Wine 源码目录未记录"; exit 0; }
-          _res="$(python3 "${GITHUB_WORKSPACE}/patches/apply_wmp_siglus.py" "$SRC" 2>&1 | tail -1)"
+          python3 "${GITHUB_WORKSPACE}/patches/apply_wmp_siglus.py" "$SRC" > /tmp/wmp_patch.log 2>&1 || true
+          cat /tmp/wmp_patch.log
+          _res="$(tail -1 /tmp/wmp_patch.log)"
           echo "Siglus WMP patch: $_res"
           case "$_res" in
             applied|already|partial:*|skip:*) ;;   # 非 applied/already 时脚本自身已输出 ::warning::
@@ -2364,7 +2366,9 @@ jobs:
 
           echo "构建名称: $BUILD_NAME"
           # Siglus WMP 视频播放补丁（版本自适应：按源码指纹选补丁变体，hunk 级兜底；对所有 Wine 分支统一尝试）
-          _res="$(python3 "${GITHUB_WORKSPACE}/patches/apply_wmp_siglus.py" "$PWD" 2>&1 | tail -1)"
+          python3 "${GITHUB_WORKSPACE}/patches/apply_wmp_siglus.py" "$PWD" > /tmp/wmp_patch.log 2>&1 || true
+          cat /tmp/wmp_patch.log
+          _res="$(tail -1 /tmp/wmp_patch.log)"
           echo "Siglus WMP patch: $_res"
           case "$_res" in
             applied|already|partial:*|skip:*) ;;   # 非 applied/already 时脚本自身已输出 ::warning::
