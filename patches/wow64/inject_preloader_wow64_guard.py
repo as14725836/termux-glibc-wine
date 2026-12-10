@@ -178,10 +178,18 @@ def patch_loader(path):
         print("  [WARN] get_alternate_wineloader anchor missing or duplicated")
         return False
 
-    if OLD_EXEC in src and OLD_PRE in src and "static void preloader_exec( char **argv, WORD machine )" in src:
+    if OLD_EXEC in src and "static void preloader_exec( char **argv, WORD machine )" in src:
         signature = "two-argument"
-        if src.count(OLD_EXEC) != 1 or src.count(OLD_PRE) != 1:
-            print("  [WARN] two-argument loader blocks missing or duplicated")
+        if src.count(OLD_EXEC) != 1:
+            print("  [WARN] two-argument loader block missing or duplicated")
+            return False
+        # OLD_PRE（AMD64 -> i386-unix/wine64 的 remove_tail 切换）是 dwproton
+        # 特有的叠加病灶修复；proton_11.0 / 上游 Wine 没有这段属于正常情况。
+        # 不能因为缺 OLD_PRE 就拒绝整个补丁 —— 否则 loader_exec 的 foreign-host
+        # guard 打不上,box64 下 WoW64 loader 切换失败,wine 启动报 kernel32 c0000135。
+        pre_variant = "dwproton" if OLD_PRE in src else "upstream"
+        if pre_variant == "dwproton" and src.count(OLD_PRE) != 1:
+            print("  [WARN] two-argument preloader block duplicated")
             return False
     elif SINGLE_EXEC in src and "static void preloader_exec( char **argv )" in src:
         signature = "one-argument"
