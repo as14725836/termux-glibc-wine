@@ -1091,6 +1091,14 @@ jobs:
               ;;
           esac
           echo "KIRIKIRI_FIX_STATUS=$_res" >> "$GITHUB_ENV"
+      - name: Final ntdll SID NULL guard injection (Proton)
+        if: ${{ github.event.inputs.build_type == 'proton-wow64' }}
+        shell: bash
+        run: |
+          cd "$WINE_SOURCE_DIR"
+          _sidres="$(python3 "${GITHUB_WORKSPACE}/patches/inject_rtllengthsid_null.py" "$PWD/dlls/ntdll/sec.c" 2>&1 | tail -1)"
+          echo "SID NULL guards (final): $_sidres"
+          case "$_sidres" in injected|already) ;; *) echo "ERROR: SID NULL guards missing: $_sidres" >&2; exit 1 ;; esac
       - name: 构建 Proton WOW64
         run: |
           set -e
@@ -3414,6 +3422,15 @@ jobs:
           [[ "$WINE_SRCDIR" = /* && -d "$WINE_SRCDIR" ]] || { echo "Invalid Wine source directory"; exit 1; }
           python3 -B "${GITHUB_WORKSPACE}/patches/apply_wine_evr_fixes.py" "$WINE_SRCDIR"
 
+      - name: Final ntdll SID NULL guard injection (Wine WOW64)
+        if: ${{ github.event.inputs.build_type == 'wine-wow64' }}
+        shell: bash
+        run: |
+          SRC="$(cat /tmp/wine_srcdir.txt)"
+          [ -d "$SRC" ] || { echo "ERROR: wine srcdir missing" >&2; exit 1; }
+          _sidres="$(python3 "${GITHUB_WORKSPACE}/patches/inject_rtllengthsid_null.py" "$SRC/dlls/ntdll/sec.c" 2>&1 | tail -1)"
+          echo "SID NULL guards (final): $_sidres"
+          case "$_sidres" in injected|already) ;; *) echo "ERROR: SID NULL guards missing: $_sidres" >&2; exit 1 ;; esac
       - name: 配置并编译 Wine WOW64
         run: |
 
