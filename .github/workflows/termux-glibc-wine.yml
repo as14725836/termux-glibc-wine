@@ -821,10 +821,10 @@ jobs:
             SRC="$(cat /tmp/wine_srcdir.txt)"
           fi
           [ -n "$SRC" ] || { echo "SKIP: wine srcdir not recorded"; exit 0; }
-          _res="$(python3 "${GITHUB_WORKSPACE}/patches/apply_rtllengthsid_null_guard.py" "$SRC" 2>&1 | tail -1)"
+          _res="$(python3 "${GITHUB_WORKSPACE}/patches/inject_rtllengthsid_null.py" "$SRC/dlls/ntdll/sec.c" 2>&1 | tail -1)"
           echo "RtlLengthSid NULL guard: $_res"
           case "$_res" in
-            applied|already|skip:*) ;;
+            injected|already|skip:*) ;;
             *) echo "WARN: unexpected RtlLengthSid result: $_res" ;;
           esac
       - name: 实现 D2D DeviceContext 多线程选项
@@ -2420,10 +2420,10 @@ jobs:
           # ntdll RtlLengthSid NULL guard (universal/idempotent, all wine branches)
           # SiglusEngine OP under box64/wow64 calls RtlLengthSid(NULL);
           # RtlSubAuthorityCountSid(NULL) derefs 0x1 -> SIGSEGV.
-          _res="$(python3 "${GITHUB_WORKSPACE}/patches/apply_rtllengthsid_null_guard.py" "$PWD" 2>&1 | tail -1)"
+          _res="$(python3 "${GITHUB_WORKSPACE}/patches/inject_rtllengthsid_null.py" "$PWD/dlls/ntdll/sec.c" 2>&1 | tail -1)"
           echo "RtlLengthSid NULL guard: $_res"
           case "$_res" in
-            applied|already|skip:*) ;;
+            injected|already|skip:*) ;;
             *) echo "WARN: unexpected RtlLengthSid result: $_res" ;;
           esac
 
