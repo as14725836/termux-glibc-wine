@@ -1,0 +1,13 @@
+diff --git a/dlls/mf/sar.c b/dlls/mf/sar.c
+index 19e4eed..206960f 100755
+--- a/dlls/mf/sar.c
++++ b/dlls/mf/sar.c
+@@ -1458,7 +1458,7 @@ static HRESULT WINAPI audio_renderer_stream_Flush(IMFStreamSink *iface)
+         }
+     }
+     renderer->queued_frames = 0;
+-    if (FAILED(hr = IAudioClient_Reset(renderer->audio_client)))
++    if (renderer->audio_client && FAILED(hr = IAudioClient_Reset(renderer->audio_client)))
+         WARN("Failed to reset audio client, hr %#lx.\n", hr);
+     LeaveCriticalSection(&renderer->cs);
+ 
