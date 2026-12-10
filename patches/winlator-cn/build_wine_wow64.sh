@@ -377,6 +377,20 @@ if [ -n "$BRUNO_PATCH" ] && [ -f "$BRUNO_TARGETED/$BRUNO_PATCH" ]; then
 elif [ -n "$BRUNO_PATCH" ]; then
   echo "WARN: bruno 针对性补丁文件缺失: $BRUNO_TARGETED/$BRUNO_PATCH"
 fi
+
+
+# ---- 初始化时屏蔽 mono/gecko 下载提示窗口（所有分支/版本，幂等） ----
+# Wine 在首次创建 prefix 时会通过 appwiz.cpl install_mono/install_gecko
+# 弹出下载提示；这两条路径都汇入 dlls/appwiz.cpl/addons.c 的 install_addon()。
+# 在函数入口直接 return FALSE，彻底屏蔽提示/下载，且不影响已安装的 mono/gecko。
+MONO_GECKO_DISABLE_PY="${GITHUB_WORKSPACE}/patches/bruno/optional/disable_mono_gecko_prompt.py"
+if [ -f "$MONO_GECKO_DISABLE_PY" ]; then
+  python3 "$MONO_GECKO_DISABLE_PY" "$PWD" \
+    && echo "OK: mono/gecko 下载提示已在初始化时屏蔽" \
+    || echo "WARN: mono/gecko 提示屏蔽失败，继续构建"
+else
+  echo "WARN: mono/gecko 提示屏蔽脚本缺失: $MONO_GECKO_DISABLE_PY"
+fi
 # imopara2.dll locale hook init 容错（所有源码分支统一尝试）
 # 来自 as14725836/wine@1269136e：忽略已知 locale-hook DLL 的
 # DllMain inline-hook 初始化失败，避免整个进程被中止。
