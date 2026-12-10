@@ -1,0 +1,87 @@
+{
+  "generated": "2026-12-10",
+  "strategy": "semantic-engine-emitted targeted patches",
+  "note": "Each patch was emitted by semantic_apply.py against the real branch source tree, then verified with git apply --check on a clean tree. old-side context matches that branch exactly.",
+  "branches": {
+    "vanilla": {
+      "base": "wine-10.10 (e680101f24)",
+      "base_sha": "e680101f2443b2ca69fe21acdd6d4edd83a11822",
+      "patch": "vanilla.patch",
+      "size": 269110,
+      "hunks": "191",
+      "apply_check": "PASS",
+      "semantic": {
+        "total": 267,
+        "applied": 258,
+        "already": 1,
+        "skip": 8,
+        "failed": 0
+      },
+      "verify_err": ""
+    },
+    "staging": {
+      "base": "wine-10.20 (4dfbf077cf)",
+      "base_sha": "4dfbf077cf708e4bbffa8e086d78d6652bbd69d8",
+      "patch": "staging.patch",
+      "size": 255768,
+      "hunks": "185",
+      "apply_check": "PASS",
+      "semantic": {
+        "total": 267,
+        "applied": 244,
+        "already": 4,
+        "skip": 8,
+        "failed": 11
+      },
+      "verify_err": ""
+    },
+    "ge-proton": {
+      "base": "ValveSoftware/wine 0be231deb6 (Wine 11.0 GE pin)",
+      "base_sha": "0be231deb686bc9c9dd15dae836baa5b3b02150e",
+      "patch": "ge-proton.patch",
+      "size": 293035,
+      "hunks": "211",
+      "apply_check": "PASS",
+      "semantic": {
+        "total": 267,
+        "applied": 232,
+        "already": 5,
+        "skip": 10,
+        "failed": 20
+      },
+      "verify_err": ""
+    },
+    "staging-tkg": {
+      "base": "Kron4ek/wine-tkg 749b1b32bd (Wine 11.23)",
+      "base_sha": "749b1b32bd17a2acf53f08cd189f0ddea7ae6dfa",
+      "patch": "staging-tkg.patch",
+      "size": 285569,
+      "hunks": "205",
+      "apply_check": "PASS",
+      "semantic": {
+        "total": 267,
+        "applied": 225,
+        "already": 4,
+        "skip": 8,
+        "failed": 30
+      },
+      "verify_err": ""
+    },
+    "proton-9.0-x86_64": {
+      "base": "Pipetto-crypto/wine 2eb1266283 (Wine 9.0)",
+      "base_sha": "2eb1266283faf0a31ec3340c2377f228a1edffdd",
+      "patch": "proton-9.0-x86_64.patch",
+      "size": 240914,
+      "hunks": "162",
+      "apply_check": "PASS",
+      "semantic": {
+        "total": 267,
+        "applied": 207,
+        "already": 23,
+        "skip": 5,
+        "failed": 32
+      },
+      "verify_err": ""
+    }
+  }
+}
