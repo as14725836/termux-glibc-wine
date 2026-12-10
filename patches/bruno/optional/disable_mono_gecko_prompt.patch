@@ -1,0 +1,8 @@
+diff --git a/dlls/appwiz.cpl/addons.c b/dlls/appwiz.cpl/addons.c
+--- a/dlls/appwiz.cpl/addons.c
++++ b/dlls/appwiz.cpl/addons.c
+@@ -754,2 +754,4 @@
+ BOOL install_addon(addon_t addon_type)
+ {
++    /* winlator-cn: skip mono/gecko download prompt on prefix init */
++    return FALSE;
