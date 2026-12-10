@@ -385,99 +385,6 @@ on:
           - 'true'
           - 'false'
 
-      apply_box64_icache_patch:
-        description: 'box64 指令缓存失效补丁（加壳程序自解密后能刷新 JIT 缓存）'
-        required: false
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
-      enable_termux_env_tweaks:
-        description: '环境优化（D:->/sdcard、Z:->Winlator rootfs、preloader 判定）'
-        required: false
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
-      enable_anti_detect:
-        description: '反检测：SMBIOS/硬件指纹伪装（BIOS/整机/机箱/主板换成合法台式机值，序列号按 machine-id 派生；WINE_HWID_SPOOF=0 可运行时关闭）'
-        required: false
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
-      enable_registry_stealth:
-        description: '反检测：把 Wine 注册表根键 Software\Wine 改名为 Software\WinAppCompat（winetricks 会读不到配置，默认关）'
-        required: false
-        default: 'false'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
-      apply_dwproton_termux:
-        description: 'DWProton Termux 补丁（仅 Valve Proton；兼容无 esync、保留原同步后端，独立 -dwtermux 产物）'
-        required: false
-        default: 'false'
-        type: choice
-        options:
-          - 'false'
-          - 'true'
-      apply_font_grayscale:
-        description: 'win32u 字体灰度（true=灰度掩码，KiriKiri 系无彩色毛边；false=完全上游渲染，文字最锐利）'
-        required: false
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
-      use_winlator_tahoma_bold:
-        description: '用 brunodev85/wine-10.10-custom 的 Tahoma Bold 字模替换源码自带（UI 粗体更实）'
-        required: false
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
-
-      gst_decoders_version:
-        description: 'GStreamer(decoders)版本：作为编译依赖头文件/版本，替代 apt 自带的 1.22.0（来源：termux-glibc-GStreamer Releases）'
-        required: false
-        default: '1.29.2'
-        type: string
-
-      enable_gstreamer:
-        description: '构建 Wine 时启用 GStreamer（--with-gstreamer）。取消勾选则传 --without-gstreamer（不编译 winegstreamer）'
-        required: false
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
-
-      gst_decoders_repo:
-        description: 'GStreamer decoders 发布仓库'
-        required: false
-        default: 'as14725836/termux-glibc-GStreamer'
-        type: string
-
-      ffmpeg_version:
-        description: 'FFmpeg 依赖版本（取 as14725836/glibc-packages 预编译包，libav* 随包分发）'
-        required: false
-        default: '8.1.1'
-        type: string
-
-      enable_ffmpeg:
-        description: '构建 Wine 时启用 FFmpeg/winedmo（--with-ffmpeg，需 libav*）。取消勾选则传 --without-ffmpeg（不编译 winedmo）'
-        required: false
-        default: 'true'
-        type: choice
-        options:
-          - 'true'
-          - 'false'
-
       android_rootfs:
         description: 'Winlator 运行环境 rootfs 前缀（对齐 hostei33/Wine-Builds 的 winlator 补丁环境）。产物内所有写死路径都指向这里'
         required: false
@@ -488,10 +395,10 @@ env:
   USE_CCACHE: true
   BUILD_DIR: /tmp/build_wine
   # winedmo / FFmpeg（as14725836/glibc-packages 预编译 8.1.1，libav* 随包分发）
-  ENABLE_FFMPEG: ${{ github.event.inputs.enable_ffmpeg || 'true' }}
-  ENABLE_GSTREAMER: ${{ github.event.inputs.enable_gstreamer || 'true' }}
+  ENABLE_FFMPEG: ${{ vars.ENABLE_FFMPEG || 'true' }}
+  ENABLE_GSTREAMER: ${{ vars.ENABLE_GSTREAMER || 'true' }}
   FFMPEG_PREFIX: /tmp/ffmpeg
-  FFMPEG_VER: ${{ github.event.inputs.ffmpeg_version || '8.1.1' }}
+  FFMPEG_VER: ${{ vars.FFMPEG_VERSION || '8.1.1' }}
   # ---- Winlator 运行环境（对齐 hostei33/Wine-Builds 的 winlator 补丁环境）----
   # Android rootfs 前缀：/data/data/com.winlator/files/imagefs
   # 对应关系：Termux 的 /data/data/com.termux/files -> $ANDROID_ROOTFS
@@ -639,8 +546,8 @@ jobs:
       - name: 安装 GStreamer decoders sysroot
         shell: bash
         env:
-          GST_REPO: ${{ inputs.gst_decoders_repo || 'as14725836/termux-glibc-GStreamer' }}
-          GST_TAG: ${{ inputs.gst_decoders_version || '1.29.2' }}
+          GST_REPO: ${{ vars.GST_DECODERS_REPO || 'as14725836/termux-glibc-GStreamer' }}
+          GST_TAG: ${{ vars.GST_DECODERS_VERSION || '1.29.2' }}
         run: |
           set -eux
           DEST="/opt/gst-sysroot"
@@ -722,10 +629,10 @@ jobs:
       # 必须取 x86_64 包；aarch64 包只能在原生 ARM 构建里用，混用会报
       # wrong ELF class（发行包里 lib/wine/x86_64-unix/ntdll.so 实测为 ELF 64-bit x86-64）。
 
-      - name: 下载 FFmpeg ${{ github.event.inputs.ffmpeg_version || '8.1.1' }} 预编译包（glibc-packages）
-        if: ${{ (github.event.inputs.enable_ffmpeg || 'true') == 'true' }}
+      - name: 下载 FFmpeg ${{ vars.FFMPEG_VERSION || '8.1.1' }} 预编译包（glibc-packages）
+        if: ${{ (vars.ENABLE_FFMPEG || 'true') == 'true' }}
         env:
-          FFMPEG_VERSION: ${{ github.event.inputs.ffmpeg_version || '8.1.1' }}
+          FFMPEG_VERSION: ${{ vars.FFMPEG_VERSION || '8.1.1' }}
           FFMPEG_PREFIX: /tmp/ffmpeg
           # ffmpeg-glibc-8.1.1-1-x86_64.pkg.tar.xz（同一 Release 的 x86_64 包）
           FFMPEG_PKG_RELEASE: packages-39239132896
@@ -796,7 +703,7 @@ jobs:
 
       - name: 应用 Proton Wine 补丁
         env:
-          APPLY_DWPROTON_TERMUX: ${{ github.event.inputs.apply_dwproton_termux || 'false' }}
+          APPLY_DWPROTON_TERMUX: ${{ vars.APPLY_DWPROTON_TERMUX || 'false' }}
         run: |
           set -e
           cd "$WINE_SOURCE_DIR"
@@ -910,7 +817,7 @@ jobs:
       - name: 替换 Tahoma Bold 字模（brunodev85/wine-10.10-custom）
         shell: bash
         env:
-          USE_WINLATOR_TAHOMA_BOLD: ${{ github.event.inputs.use_winlator_tahoma_bold || 'true' }}
+          USE_WINLATOR_TAHOMA_BOLD: ${{ vars.USE_WINLATOR_TAHOMA_BOLD || 'true' }}
         run: |
           set -e
           SRC="${WINE_SOURCE_DIR:-}"
@@ -946,7 +853,7 @@ jobs:
       - name: 应用 win32u 字体灰度渲染（保留 hinting）
         shell: bash
         env:
-          APPLY_FONT_GRAYSCALE: ${{ github.event.inputs.apply_font_grayscale || 'true' }}
+          APPLY_FONT_GRAYSCALE: ${{ vars.APPLY_FONT_GRAYSCALE || 'true' }}
         run: |
           set -e
           if [ "${APPLY_FONT_GRAYSCALE:-true}" != "true" ]; then
@@ -1125,7 +1032,7 @@ jobs:
           # winedmo BSF 适配 FFmpeg 8.x ABI（幂等；无该文件自动 SKIP）
           python3 "${GITHUB_WORKSPACE}/patches/fix_winedmo_ffmpeg8.py" . \
             || echo "WARN: winedmo fix skipped"
-          if [ "${{ github.event.inputs.enable_termux_env_tweaks || 'true' }}" = "true" ]; then
+          if [ "${{ vars.ENABLE_TERMUX_ENV_TWEAKS || 'true' }}" = "true" ]; then
             echo "=== Termux 环境优化 ==="
             PY=python3
             command -v python3 >/dev/null 2>&1 || PY=python
@@ -1309,8 +1216,8 @@ jobs:
           python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_wineboot_wow64_decouple.py" .. || echo "WARN: wineboot-wow64 decouple inject"
           # 反检测：SMBIOS 指纹 + 注册表根键改名（子脚本幂等，失败不阻断）
           python3 "$GITHUB_WORKSPACE/patches/wow64/apply_stealth.py" .. \
-            "${{ github.event.inputs.enable_anti_detect || 'true' }}" \
-            "${{ github.event.inputs.enable_registry_stealth || 'false' }}" || true
+            "${{ vars.ENABLE_ANTI_DETECT || 'true' }}" \
+            "${{ vars.ENABLE_REGISTRY_STEALTH || 'false' }}" || true
           # 编译优化
           export CC="ccache gcc"
           export CXX="ccache g++"
@@ -1689,7 +1596,7 @@ jobs:
       # --------------------------------------------------------
 
       - name: 分发 winedmo 依赖（FFmpeg 8.1.1）
-        if: ${{ (github.event.inputs.enable_ffmpeg || 'true') == 'true' }}
+        if: ${{ (vars.ENABLE_FFMPEG || 'true') == 'true' }}
         env:
           FFMPEG_PREFIX: /tmp/ffmpeg
         run: python3 "${GITHUB_WORKSPACE}/patches/pack_winedmo_ffmpeg.py" /tmp/wine-install-proton "$FFMPEG_PREFIX"
@@ -2115,8 +2022,8 @@ jobs:
       - name: 安装 GStreamer decoders sysroot
         shell: bash
         env:
-          GST_REPO: ${{ inputs.gst_decoders_repo || 'as14725836/termux-glibc-GStreamer' }}
-          GST_TAG: ${{ inputs.gst_decoders_version || '1.29.2' }}
+          GST_REPO: ${{ vars.GST_DECODERS_REPO || 'as14725836/termux-glibc-GStreamer' }}
+          GST_TAG: ${{ vars.GST_DECODERS_VERSION || '1.29.2' }}
         run: |
           set -eux
           DEST="/opt/gst-sysroot"
@@ -2191,10 +2098,10 @@ jobs:
       # dlls/winedmo 没有 --enable-winedmo 开关，靠 --with-ffmpeg 提供的
       # FFMPEG_CFLAGS/FFMPEG_LIBS 才能编出可用的 winedmo.so。
 
-      - name: 下载 FFmpeg ${{ github.event.inputs.ffmpeg_version || '8.1.1' }} 预编译包（glibc-packages）
-        if: ${{ (github.event.inputs.enable_ffmpeg || 'true') == 'true' }}
+      - name: 下载 FFmpeg ${{ vars.FFMPEG_VERSION || '8.1.1' }} 预编译包（glibc-packages）
+        if: ${{ (vars.ENABLE_FFMPEG || 'true') == 'true' }}
         env:
-          FFMPEG_VERSION: ${{ github.event.inputs.ffmpeg_version || '8.1.1' }}
+          FFMPEG_VERSION: ${{ vars.FFMPEG_VERSION || '8.1.1' }}
           FFMPEG_PREFIX: /tmp/ffmpeg
           # glibc-packages 里预编好的 Termux-glibc ABI 包，省掉源码编译。
           # 注意：本 job 的产物是 x86_64-unix（设备侧 box64 执行），
@@ -2280,7 +2187,7 @@ jobs:
       - name: 替换 Tahoma Bold 字模（brunodev85/wine-10.10-custom）
         shell: bash
         env:
-          USE_WINLATOR_TAHOMA_BOLD: ${{ github.event.inputs.use_winlator_tahoma_bold || 'true' }}
+          USE_WINLATOR_TAHOMA_BOLD: ${{ vars.USE_WINLATOR_TAHOMA_BOLD || 'true' }}
         run: |
           set -e
           SRC="${WINE_SOURCE_DIR:-}"
@@ -2316,7 +2223,7 @@ jobs:
       - name: 应用 win32u 字体灰度渲染（保留 hinting）
         shell: bash
         env:
-          APPLY_FONT_GRAYSCALE: ${{ github.event.inputs.apply_font_grayscale || 'true' }}
+          APPLY_FONT_GRAYSCALE: ${{ vars.APPLY_FONT_GRAYSCALE || 'true' }}
         run: |
           set -e
           if [ "${APPLY_FONT_GRAYSCALE:-true}" != "true" ]; then
@@ -3015,7 +2922,7 @@ jobs:
           #
           # 用内容锚点注入而非 patch -p1：Wine 9/10/11 的 virtual.c 行号
           # 差异极大，但这段骨架逐字相同。
-          if [ "${{ github.event.inputs.apply_box64_icache_patch || 'true' }}" = "true" ]; then
+          if [ "${{ vars.APPLY_BOX64_ICACHE_PATCH || 'true' }}" = "true" ]; then
 
             echo "=========================================="
             echo "注入 box64 指令缓存失效补丁"
@@ -3038,7 +2945,7 @@ jobs:
             echo "box64 icache 补丁已禁用"
           fi
           # ---- 反检测：SMBIOS / 硬件指纹伪装 ----
-          if [ "${{ github.event.inputs.enable_anti_detect || 'true' }}" = "true" ] &&
+          if [ "${{ vars.ENABLE_ANTI_DETECT || 'true' }}" = "true" ] &&
              [ -f ../dlls/ntdll/unix/system.c ] && ! grep -q 'wine_hwid_spoof' ../dlls/ntdll/unix/system.c; then
             echo "=========================================="
             echo "注入反检测 SMBIOS / 硬件指纹伪装"
@@ -3050,7 +2957,7 @@ jobs:
             echo "SMBIOS 伪装：已注入或已禁用"
           fi
           # ---- 反检测：Wine 注册表根键改名 ----
-          if [ "${{ github.event.inputs.enable_registry_stealth || 'false' }}" = "true" ] &&
+          if [ "${{ vars.ENABLE_REGISTRY_STEALTH || 'false' }}" = "true" ] &&
              [ -f ../dlls/ntdll/version.c ]; then
             echo "=========================================="
             echo "反检测：Software\\\\Wine -> Software\\\\WinAppCompat"
@@ -3419,7 +3326,7 @@ jobs:
       # ========================================================
 
       - name: 分发 winedmo 依赖（FFmpeg 8.1.1）
-        if: ${{ (github.event.inputs.enable_ffmpeg || 'true') == 'true' }}
+        if: ${{ (vars.ENABLE_FFMPEG || 'true') == 'true' }}
         env:
           FFMPEG_PREFIX: /tmp/ffmpeg
         run: python3 "${GITHUB_WORKSPACE}/patches/pack_winedmo_ffmpeg.py" /tmp/wine-install-wow64 "$FFMPEG_PREFIX"
