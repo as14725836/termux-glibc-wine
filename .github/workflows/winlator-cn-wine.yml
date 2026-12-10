@@ -1706,6 +1706,26 @@ jobs:
       # Package
       # --------------------------------------------------------
 
+      - name: 注入 10.10 中文字体（msyh/arial）
+        shell: bash
+        run: |
+          set -e
+          PREFIX="/tmp/wine-install-proton"
+          FONTDIR="$PREFIX/share/wine/fonts"
+          if [ ! -d "$FONTDIR" ]; then
+            echo "ERROR: 字体目录不存在 $FONTDIR" >&2
+            exit 1
+          fi
+          for f in msyh.ttf arial.ttf; do
+            src="${GITHUB_WORKSPACE}/fonts/$f"
+            if [ -f "$src" ]; then
+              cp -f "$src" "$FONTDIR/$f"
+              echo "字体已注入: $f ($(sha256sum "$FONTDIR/$f" | cut -d' ' -f1))"
+            else
+              echo "ERROR: 找不到字体文件 $src" >&2
+              exit 1
+            fi
+          done
       - name: 准备 Proton 打包
         run: |
 
@@ -3502,6 +3522,26 @@ jobs:
       # Package
       # ========================================================
 
+      - name: 注入 10.10 中文字体（msyh/arial）
+        shell: bash
+        run: |
+          set -e
+          PREFIX="/tmp/wine-install-wow64"
+          FONTDIR="$PREFIX/share/wine/fonts"
+          if [ ! -d "$FONTDIR" ]; then
+            echo "ERROR: 字体目录不存在 $FONTDIR" >&2
+            exit 1
+          fi
+          for f in msyh.ttf arial.ttf; do
+            src="${GITHUB_WORKSPACE}/fonts/$f"
+            if [ -f "$src" ]; then
+              cp -f "$src" "$FONTDIR/$f"
+              echo "字体已注入: $f ($(sha256sum "$FONTDIR/$f" | cut -d' ' -f1))"
+            else
+              echo "ERROR: 找不到字体文件 $src" >&2
+              exit 1
+            fi
+          done
       - name: 准备 Wine 打包
         run: |
 
