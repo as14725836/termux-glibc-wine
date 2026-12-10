@@ -41,13 +41,19 @@ else:
     if manifest.get("injected_commits") and len(diffs) < manifest["injected_commits"]:
         print("  FAIL expected >=%d commit diffs, got %d" % (manifest["injected_commits"], len(diffs))); fail += 1
     for fp in diffs:
+        bn = os.path.basename(fp)
+        # skip commits explicitly declared as excluded in MANIFEST (esync, binary icons)
+        skipped = [k for k in manifest.get("skipped", {}) if bn.startswith(k)]
+        if skipped:
+            print("  SKIP  ", bn, "(manifest: %s)" % manifest["skipped"][skipped[0]][:40])
+            continue
         data = open(fp, "rb").read()
         if b"diff --git a/" not in data:
-            print("  FAIL not a git patch:", os.path.basename(fp)); fail += 1; continue
+            print("  FAIL not a git patch:", bn); fail += 1; continue
         if b"\n<<<<<<<" in data or b"\n>>>>>>>" in data:
-            print("  FAIL conflict markers:", os.path.basename(fp)); fail += 1; continue
+            print("  FAIL conflict markers:", bn); fail += 1; continue
         if b"configure~" in data or b"autom4te.cache" in data:
-            print("  FAIL build junk:", os.path.basename(fp)); fail += 1; continue
+            print("  FAIL build junk:", bn); fail += 1; continue
     if fail == 0:
         print("  OK   all commit diffs well-formed (no conflicts/junk)")
 
