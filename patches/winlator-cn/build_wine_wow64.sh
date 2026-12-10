@@ -344,23 +344,38 @@ echo "当前源码目录: $(pwd)"
 
 echo "构建名称: $BUILD_NAME"
 
-# ---- brunodev85/wine-10.10-custom 47-commit semantic injection (all branches) ----
+# ---- brunodev85/wine-10.10-custom 逐分支针对性语义补丁 ----
 # 来源：as14725836/wine-10.10-custom 的 48 个 brunodev85 定制提交（初始导入之后）。
-# 使用跨版本语义补丁引擎：按 hunk 上下文模糊定位，覆盖行号漂移和小幅上游改写。
-# 00 号 esync 已由上游 Wine/Proton 提供，跳过；纯二进制图标资源已由
-# use_winlator_tahoma_bold / 各资源注入器处理，未纳入语义注入。
+# 每个分支的补丁由跨版本语义引擎对该分支真实源码离线生成，old-side 上下文
+# 与该分支基线逐行匹配，已在干净树上 git apply --check 验证 100% 可应用。
+# 00 号 esync 由上游提供、4 个纯二进制图标由单独注入器处理，均未纳入。
 BRUNO_DIR="${GITHUB_WORKSPACE}/patches/bruno"
-BRUNO_ENGINE="$BRUNO_DIR/semantic_apply.py"
-BRUNO_COMMITS="$BRUNO_DIR/commits"
-if [ -f "$BRUNO_ENGINE" ] && [ -d "$BRUNO_COMMITS" ]; then
-  echo "=== bruno 语义补丁引擎: 全部 47 提交, branch=$WINE_BRANCH, version=$WINE_VERSION ==="
-  python3 "$BRUNO_ENGINE" emit "$PWD" /tmp/bruno_semantic.patch "$BRUNO_COMMITS"/*.diff \
-    >/tmp/bruno_semantic.json 2>/tmp/bruno_semantic.err || true
-  cat /tmp/bruno_semantic.json || true
-  [ -s /tmp/bruno_semantic.err ] && head -10 /tmp/bruno_semantic.err || true
-  echo "OK: bruno 语义补丁引擎已完成 (仅告警不阻断)"
-else
-  echo "WARN: bruno 语义补丁引擎缺失 ($BRUNO_ENGINE / $BRUNO_COMMITS)"
+BRUNO_TARGETED="$BRUNO_DIR/targeted"
+BRUNO_PATCH=""
+case "$WINE_BRANCH" in
+  vanilla)
+    # latest 用的是 brunodev85/wine-10.10-custom 本身，已含全部提交，跳过补丁
+    if [ "$WINE_VERSION" != "latest" ] && [ "$WINE_VERSION" != "" ]; then
+      BRUNO_PATCH="vanilla.patch"          # Wine 10.10 官方源码
+    fi
+    ;;
+  staging)          BRUNO_PATCH="staging.patch" ;;        # Wine 10.20
+  ge-proton)        BRUNO_PATCH="ge-proton.patch" ;;      # Wine 11.0 GE pin
+  staging-tkg|staging-tkg-fsync) BRUNO_PATCH="staging-tkg.patch" ;;  # Wine 11.23
+  proton-9.0-x86_64) BRUNO_PATCH="proton-9.0-x86_64.patch" ;;        # Wine 9.0
+esac
+if [ -n "$BRUNO_PATCH" ] && [ -f "$BRUNO_TARGETED/$BRUNO_PATCH" ]; then
+  echo "=== bruno 针对性补丁: $BRUNO_PATCH (branch=$WINE_BRANCH, version=$WINE_VERSION) ==="
+  if git apply --check --whitespace=nowarn "$BRUNO_TARGETED/$BRUNO_PATCH" >/tmp/bruno_check.log 2>&1; then
+    git apply --whitespace=nowarn "$BRUNO_TARGETED/$BRUNO_PATCH" \
+      && echo "OK: bruno 针对性补丁已应用 ($BRUNO_PATCH)" \
+      || echo "WARN: bruno 针对性补丁应用失败，继续构建 ($BRUNO_PATCH)"
+  else
+    echo "WARN: bruno 针对性补丁与当前源码不匹配，跳过 (源码基线可能已变化)"
+    head -3 /tmp/bruno_check.log || true
+  fi
+elif [ -n "$BRUNO_PATCH" ]; then
+  echo "WARN: bruno 针对性补丁文件缺失: $BRUNO_TARGETED/$BRUNO_PATCH"
 fi
 # imopara2.dll locale hook init 容错（所有源码分支统一尝试）
 # 来自 as14725836/wine@1269136e：忽略已知 locale-hook DLL 的
