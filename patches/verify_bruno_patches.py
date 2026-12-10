@@ -1,62 +1,74 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Verify the bruno per-branch patches.
+"""Verify the bruno semantic-injection patch set.
 
 Two modes:
-  1) No argument: verify every patches/bruno/*.patch is well-formed and
-     matches the MANIFEST.json entry (structure check).
-  2) With a wine source dir: for each patch, report whether it applies
-     cleanly (`git apply --check`) to that tree, so the whole patch set can
-     be verified against every branch base in CI.
-
+  1) No source dir: structural check — MANIFEST, engine, commit diffs are all
+     present, well-formed, and free of conflict markers / build junk.
+  2) With a wine source dir: run the semantic engine in scan mode and report
+     per-commit applied/already/skip/failed counts (warning only, never fails).
 Usage:
-  verify_bruno_patches.py [wine-source-dir] [patches-dir]
-
-Exit code is 0 when all structural checks pass; source-dir apply results
-are reported but do not fail (a patch is expected to match only its own
-branch base).
+  verify_bruno_patches.py [wine-source-dir] [bruno-dir]
+Exit code is 0 when all structural checks pass.
 """
-import json, os, subprocess, sys
+import json, os, subprocess, sys, glob
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PDIR = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "bruno")
 SRC = sys.argv[1] if len(sys.argv) > 1 else None
-
 manifest_path = os.path.join(PDIR, "MANIFEST.json")
 if not os.path.isfile(manifest_path):
     print("ERROR: missing MANIFEST.json in", PDIR); sys.exit(1)
 manifest = json.load(open(manifest_path, encoding="utf-8"))
-
 fail = 0
-seen = set()
-print("== structural check ==")
-for branch, info in manifest["branches"].items():
-    p = info["patch"]
-    seen.add(p)
-    fp = os.path.join(PDIR, p)
-    if not os.path.isfile(fp):
-        print("  FAIL", branch, "missing", p); fail += 1; continue
-    data = open(fp, "rb").read()
-    if b"diff --git a/" not in data:
-        print("  FAIL", branch, p, "not a git patch"); fail += 1; continue
-    # 禁止冲突标记
-    if b"\n<<<<<<<" in data or b"\n>>>>>>>" in data:
-        print("  FAIL", branch, p, "contains conflict markers"); fail += 1; continue
-    if b"configure~" in data or b"autom4te.cache" in data:
-        print("  FAIL", branch, p, "contains build junk"); fail += 1; continue
-    print("  OK  ", branch, p, "%d KB" % (len(data)//1024),
-          "applied=%s skipped=%s" % (info.get("applied"), info.get("skipped")))
 
-if SRC:
-    if not os.path.isdir(os.path.join(SRC, ".git")):
-        print("ERROR: not a git work tree:", SRC); sys.exit(1)
-    print("== apply check against", SRC, "==")
-    for p in sorted(seen):
-        fp = os.path.join(PDIR, p)
-        r = subprocess.run(["git", "-C", SRC, "apply", "--check", fp],
-                           capture_output=True, text=True)
-        result = "APPLIES" if r.returncode == 0 else "skip"
-        print("  %-20s %s" % (p, result))
+engine = os.path.join(PDIR, "semantic_apply.py")
+commits = os.path.join(PDIR, "commits")
+print("== structural check ==")
+if not os.path.isfile(engine):
+    print("  FAIL missing semantic engine", engine); fail += 1
+else:
+    r = subprocess.run([sys.executable, "-m", "py_compile", engine], capture_output=True, text=True)
+    if r.returncode != 0:
+        print("  FAIL engine syntax", r.stderr[:200]); fail += 1
+    else:
+        print("  OK   engine", os.path.basename(engine))
+if not os.path.isdir(commits):
+    print("  FAIL missing commits dir", commits); fail += 1
+else:
+    diffs = sorted(glob.glob(os.path.join(commits, "*.diff")))
+    print("  OK   commit diffs:", len(diffs))
+    if manifest.get("injected_commits") and len(diffs) < manifest["injected_commits"]:
+        print("  FAIL expected >=%d commit diffs, got %d" % (manifest["injected_commits"], len(diffs))); fail += 1
+    for fp in diffs:
+        data = open(fp, "rb").read()
+        if b"diff --git a/" not in data:
+            print("  FAIL not a git patch:", os.path.basename(fp)); fail += 1; continue
+        if b"\n<<<<<<<" in data or b"\n>>>>>>>" in data:
+            print("  FAIL conflict markers:", os.path.basename(fp)); fail += 1; continue
+        if b"configure~" in data or b"autom4te.cache" in data:
+            print("  FAIL build junk:", os.path.basename(fp)); fail += 1; continue
+    if fail == 0:
+        print("  OK   all commit diffs well-formed (no conflicts/junk)")
+
+if SRC and os.path.isdir(SRC):
+    if os.path.isfile(engine):
+        print("== semantic scan against", SRC, "==")
+        diffs = sorted(glob.glob(os.path.join(commits, "*.diff")))
+        cmd = [sys.executable, engine, "scan", SRC, "/dev/null"] + diffs
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            try:
+                rep = json.loads(r.stdout.strip().splitlines()[-1])
+                tot = {k: sum(x.get(k,0) for x in rep.get("results",[]))
+                       for k in ("total","applied","already","skip","failed")}
+                print("  hunk totals:", tot)
+                bad = [x["commit"] for x in rep.get("results",[]) if x.get("failed")]
+                print("  commits with failed hunks (warnings only):", len(bad))
+            except Exception as e:
+                print("  WARN parse report:", str(e)[:120])
+        else:
+            print("  WARN engine scan produced no report:", r.stderr[:160])
 
 print("structural failures:", fail)
 sys.exit(1 if fail else 0)
