@@ -1,5 +1,5 @@
 diff --git a/dlls/appwiz.cpl/addons.c b/dlls/appwiz.cpl/addons.c
-index cf7f4f23..4ca71033 100644
+index cf7f4f23..b22f611d 100644
 --- a/dlls/appwiz.cpl/addons.c
 +++ b/dlls/appwiz.cpl/addons.c
 @@ -247,9 +247,24 @@ static HKEY open_config_key(void)
@@ -83,6 +83,15 @@ index cf7f4f23..4ca71033 100644
  
  found:
      if (returned_size > sizeof(httpW) && !memcmp(url, httpW, sizeof(httpW))) append_url_params( url );
+@@ -752,6 +775,8 @@ static INT_PTR CALLBACK installer_proc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
+ 
+ BOOL install_addon(addon_t addon_type)
+ {
++    /* winlator-cn: skip mono/gecko download prompt on prefix init */
++    return FALSE;
+     if(!*GECKO_ARCH)
+         return FALSE;
+ 
 diff --git a/dlls/comdlg32/Makefile.in b/dlls/comdlg32/Makefile.in
 index c298c080..3c3805e3 100644
 --- a/dlls/comdlg32/Makefile.in
