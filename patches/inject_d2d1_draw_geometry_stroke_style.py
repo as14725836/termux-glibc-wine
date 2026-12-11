@@ -84,9 +84,21 @@ def inject(src):
     new, count = pat.subn(REPLACEMENT, src, count=1)
     if count:
         return new, 'injected'
+    # Legacy DrawGeometry has no stroke_style_impl or fixed-transform path.
+    # Reduce its existing diagnostic without introducing newer structures.
+    legacy = re.search(
+        r'static void STDMETHODCALLTYPE d2d_device_context_DrawGeometry\([^\{]+\{'
+        r'(?P<body>.*?)\n\}', src, re.S)
+    if legacy and 'stroke_style_impl' not in legacy.group('body'):
+        body = legacy.group('body')
+        old_log = 'FIXME("Ignoring stroke style %p.\\n", stroke_style);'
+        new_log = 'TRACE("Ignoring stroke style %p.\\n", stroke_style);'
+        if new_log in body:
+            return src, 'already'
+        if body.count(old_log) == 1 and 'd2d_device_context_draw_geometry(' in body:
+            start, end = legacy.span('body')
+            return src[:start] + body.replace(old_log, new_log, 1) + src[end:], 'injected'
     return src, 'no-match'
-
-
 def main():
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path('.')
     target = root / 'dlls' / 'd2d1' / 'device.c'

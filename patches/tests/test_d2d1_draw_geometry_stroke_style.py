@@ -53,6 +53,24 @@ class D2DStrokeStyleTest(unittest.TestCase):
                 self.assertIn("already", r2.stdout)
                 self.assertEqual(out2, out)
 
+    def test_legacy_draw_geometry(self):
+        source = '''static void STDMETHODCALLTYPE d2d_device_context_DrawGeometry(ID2D1DeviceContext1 *iface,
+        ID2D1Geometry *geometry, ID2D1Brush *brush, float stroke_width, ID2D1StrokeStyle *stroke_style)
+{
+    if (stroke_style)
+        FIXME("Ignoring stroke style %p.\\n", stroke_style);
+
+    d2d_device_context_draw_geometry(context, geometry_impl, brush_impl, stroke_width);
+}
+'''
+        result, out = self._run(source)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(out, source.replace('FIXME(', 'TRACE('))
+        result, again = self._run(out)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn('already', result.stdout)
+        self.assertEqual(again, out)
+
     def test_no_match_fails(self):
         r, out = self._run("static void unrelated(void) {}\n")
         self.assertNotEqual(r.returncode, 0)
