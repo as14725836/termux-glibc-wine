@@ -39,6 +39,7 @@ on:
           - "proton_10.0-rc"
           - "bleeding-edge"
           - "ea-fixes"
+          - "proton9-drive-controller-fix"
           - "wayland-x11-combined"
 
       proton_branch_pipetto:
@@ -138,6 +139,7 @@ on:
           - "fix/poe2-proton-unix-fault-diagnostic"
           - "fix/portal-proton-stick-diagnostic"
           - "fix/probably-stolen-proton-diagnostic"
+          - "fix/pukey-proton-nv12-upload-probe"
           - "fix/reblade-proton-h264-copy"
           - "fix/relocate-high-fixed-allocs"
           - "fix/rival-megagun-proton-xaudio-fix"
