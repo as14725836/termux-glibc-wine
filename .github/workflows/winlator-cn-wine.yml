@@ -1318,6 +1318,12 @@ jobs:
           else
             python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_preloader_wow64_guard.py" .. || echo "WARN: wow64-preloader guard inject"
           fi
+          # ★ get_bindir 路径推导：box64 下 /proc/self/exe 指向 box64 自身，新式
+          # loader（tools/wine/wine.c）靠它推导 bindir/libdir 会失败 -> 找不到
+          # builtin DLL -> kernel32.dll c0000135。修法：优先 realpath(argv0)
+          # （wrapper/loader 传入真实 wine 路径），失败才回退 /proc/self/exe。
+          # 原生平台行为不变。详见 patches/wow64/inject_get_bindir_box64.py
+          python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_get_bindir_box64.py" .. || echo "WARN: get_bindir box64 fix inject"
           # ★ syswow64 为空：wineboot 把 Wow64Install 循环嵌在 PreInstall 成功判断内，
           # PreInstall 的 CreateProcessW 一失败，Wow64Install 永不执行且 .update-timestamp
           # 仍被写入，wineboot -u 也不再重试。此处解耦并给每步失败补 ERR 日志。
