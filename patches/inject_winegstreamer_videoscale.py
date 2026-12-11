@@ -13,11 +13,11 @@ FLIP = re.compile(
     r'(?P<indent>^[ \t]*)if\s*\(\s*!\(element\s*=\s*create_element\('
     r'\s*"videoflip"\s*,\s*"good"\s*\)\)\s*'
     r'\|\|\s*!append_element\(parser->container,\s*element,\s*&first,\s*&last\)\)'
-    r'\s*return false;\s*stream->flip\s*=\s*element;[^\S\n]*\n', re.M)
+    r'\s*(?P<failure>return false;|goto out;)\s*stream->flip\s*=\s*element;[^\S\n]*\n', re.M)
 SCALE = re.compile(
     r'if\s*\(\s*!\(element\s*=\s*create_element\(\s*"videoscale"\s*,\s*"base"\s*\)\)'
     r'\s*\|\|\s*!append_element\(parser->container,\s*element,\s*&first,\s*&last\)\)'
-    r'\s*return false;\s*gst_util_set_object_arg\(G_OBJECT\(element\),\s*"add-borders",\s*"false"\);')
+    r'\s*(?:return false;|goto out;)\s*gst_util_set_object_arg\(G_OBJECT\(element\),\s*"add-borders",\s*"false"\);')
 CONVERT = re.compile(r'if\s*\(\s*!\(element\s*=\s*create_element\(\s*"videoconvert"\s*,\s*"base"\s*\)')
 
 
@@ -89,7 +89,7 @@ def inject(root):
         ' * format changes. videoconvert cannot resize the decoded frames. */',
         'if (!(element = create_element("videoscale", "base"))',
         '        || !append_element(parser->container, element, &first, &last))',
-        '    return false;',
+        '    ' + match.group('failure'),
         'gst_util_set_object_arg(G_OBJECT(element), "add-borders", "false");',
     ]
     code = '\n'.join(indent + line if line else '' for line in lines) + '\n'
