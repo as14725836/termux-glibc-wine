@@ -1,0 +1,28 @@
+--- a/programs/explorer/startmenu.c
++++ b/programs/explorer/startmenu.c
+@@ -112,6 +112,9 @@
+     STRRET strret;
+     HRESULT hr;
+ 
++    *out_folder = NULL;
++    if (!pidl) return E_INVALIDARG;
++
+     hr = SHBindToParent(pidl, &IID_IShellFolder, (void**)&parent_folder, &relative_pidl);
+ 
+     if (displayname)
+@@ -315,10 +318,13 @@
+ 
+ static void add_folder_contents(struct menu_item* parent)
+ {
+-    IEnumIDList* enumidl;
++    IEnumIDList* enumidl = NULL;
++
++    /* A missing per-user or public Start Menu must not crash explorer. */
++    if (!parent->folder) return;
+ 
+     if (IShellFolder_EnumObjects(parent->folder, NULL,
+-        SHCONTF_FOLDERS|SHCONTF_NONFOLDERS, &enumidl) == S_OK)
++        SHCONTF_FOLDERS|SHCONTF_NONFOLDERS, &enumidl) == S_OK && enumidl)
+     {
+         LPITEMIDLIST rel_pidl=NULL;
+         while (S_OK == IEnumIDList_Next(enumidl, 1, &rel_pidl, NULL))

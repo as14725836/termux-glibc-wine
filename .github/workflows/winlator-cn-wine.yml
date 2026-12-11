@@ -1357,6 +1357,8 @@ jobs:
           # 仍被写入，wineboot -u 也不再重试。此处解耦并给每步失败补 ERR 日志。
           # 详见 patches/wow64/inject_wineboot_wow64_decouple.py
           python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_wineboot_wow64_decouple.py" .. || echo "WARN: wineboot-wow64 decouple inject"
+          # Winlator-specific Proton shell fix; fail if the source no longer matches.
+          patch --batch --forward --no-backup-if-mismatch -d .. -p1 < "${GITHUB_WORKSPACE}/patches/winlator-cn/explorer-startmenu-null-folder.patch"
           # 反检测：SMBIOS 指纹 + 注册表根键改名（子脚本幂等，失败不阻断）
           python3 "$GITHUB_WORKSPACE/patches/wow64/apply_stealth.py" .. \
             "${{ vars.ENABLE_ANTI_DETECT || 'true' }}" \
@@ -1874,6 +1876,9 @@ jobs:
           # Ship this build's real PE files so bootstrap completion cannot
           # leave the main process without kernel32.dll (c0000135).
           python3 "${GITHUB_WORKSPACE}/patches/winlator-cn/populate_prefix_pe.py" \
+            "$STAGE/$WINE_DIR" "$WINEPREFIX"
+          # Copy v6 assembly and its own embedded manifest for both PE architectures.
+          python3 "${GITHUB_WORKSPACE}/patches/winlator-cn/populate_prefix_sxs.py" \
             "$STAGE/$WINE_DIR" "$WINEPREFIX"
           # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
           # 内容必须为非0（wineboot 用 strtoul 比对 wine.inf mtime=0，相等会跳过字体注册）；1 强制首次 wineboot 重新注册字体
