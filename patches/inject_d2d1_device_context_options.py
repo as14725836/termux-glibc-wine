@@ -60,6 +60,15 @@ def _replace_once(src, old, new, label, missing):
 def inject(src):
     if 'Ignoring unknown device context options' in src and 'D2D1_DEVICE_CONTEXT_OPTIONS_ENABLE_MULTITHREADED_OPTIMIZATIONS))' in src:
         return src, 'already'
+    # Older Wine/Proton uses ID2D1Device and has no factory critical-section
+    # infrastructure. This patch depends on that infrastructure; leave the
+    # entire source unchanged instead of failing after planning partial edits.
+    legacy_signature = re.search(
+        r'static HRESULT d2d_device_context_init\(struct d2d_device_context \*render_target,\s*'
+        r'ID2D1Device \*device,', src)
+    if legacy_signature and 'render_target->cs' not in src:
+        print('not applicable: legacy ID2D1Device layout has no factory critical section')
+        return src, 'skip'
     missing = []
     src, _ = _replace_once(src, SIG_OLD, SIG_NEW, 'signature', missing)
     src, _ = _replace_once(src, CS_OLD, CS_NEW, 'factory_cs', missing)
