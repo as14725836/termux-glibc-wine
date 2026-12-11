@@ -27,7 +27,7 @@ BRANCH_INPUTS = {
 }
 PREFERRED_BRANCHES = {
     "WinNative-Emu/proton-wine": "proton_11.0",
-    "Pipetto-crypto/wine": "proton-9.0-arm64ec",
+    "Pipetto-crypto/wine": "master",
     "GameNative/proton-wine": "proton_11.0-2",
     "dawn.wine/dawn-winery/wine-dwproton": "dwproton/11.0-18",
     "dawn.wine/dawn-winery/dwproton": "dwproton/11.0-18",
@@ -40,6 +40,11 @@ END = "      # END GENERATED PROTON SOURCES\n"
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/termux-glibc-wine.yml"
 
+
+def supported_branch(name):
+    # Aliases are verified against the actual source VERSION after checkout.
+    match = re.search(r'(?:proton|experimental|wine)[_/-]?(\d+)\.', name, re.I)
+    return not match or int(match[1]) >= 10
 
 def sort_branches(names):
     """Dotted versions descending, then other names in natural A-Z order."""
@@ -89,7 +94,9 @@ def render(catalog, defaults=None):
              "        type: choice", "        options:"]
     lines.extend("          - " + quote(repo) for repo in REPOSITORIES)
     for repo, input_name in BRANCH_INPUTS.items():
-        names = sort_branches(catalog[repo])
+        names = sort_branches([n for n in catalog[repo] if supported_branch(n)])
+        if not names:
+            raise ValueError(f"No Wine 10+ branch choices for {repo}")
         default = defaults.get(input_name, PREFERRED_BRANCHES[repo])
         if default not in names:
             default = names[0]
@@ -132,6 +139,8 @@ def resolve(selection, github_env=None):
     # Prevent environment-file injection and require a branch, never a tag/SHA.
     if not branch or any(ord(c) < 32 or ord(c) == 127 for c in branch):
         raise ValueError("Invalid branch name")
+    if not supported_branch(branch):
+        raise ValueError("Only Wine 10 and newer are supported")
     subprocess.run(["git", "check-ref-format", "--branch", branch],
                    check=True, capture_output=True, text=True)
     if branch not in branches(repo):

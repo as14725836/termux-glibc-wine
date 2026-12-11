@@ -37,42 +37,16 @@ on:
           - "experimental_10.0"
           - "proton_10.0"
           - "proton_10.0-rc"
-          - "experimental_9.0"
-          - "proton_9.0"
-          - "proton_9.0-rc"
-          - "experimental_8.0"
-          - "proton_8.0"
-          - "proton_8.0-rc"
-          - "experimental_7.0"
-          - "proton_7.0"
-          - "proton_7.0-rc"
-          - "experimental_6.3"
-          - "proton_6.3"
-          - "proton_6.3-next"
-          - "proton_6.3-rc"
-          - "experimental_5.13"
-          - "proton_5.13"
-          - "proton_5.13-next"
-          - "proton_5.0"
-          - "proton_5.0-next"
-          - "proton_4.11"
-          - "proton_4.2"
-          - "proton_3.16"
-          - "proton_3.7"
           - "bleeding-edge"
           - "ea-fixes"
-          - "proton9-drive-controller-fix"
           - "wayland-x11-combined"
 
       proton_branch_pipetto:
         description: "Pipetto-crypto/wine 分支（仅选中此仓库时生效）"
         required: false
-        default: "proton-9.0-arm64ec"
+        default: "arm64ec"
         type: choice
         options:
-          - "wine-9.4-android"
-          - "proton-9.0-arm64ec"
-          - "proton-9.0-x86_64"
           - "arm64ec"
           - "arm64ec-esync"
           - "master"
@@ -101,30 +75,6 @@ on:
           - "proton_10.0_add_steam_clean"
           - "proton_10.0_fix_ntdll"
           - "proton_10.0_mprotect"
-          - "experimental_9.0"
-          - "proton_9.0"
-          - "proton_9.0-rc"
-          - "proton_9.0_add_steam"
-          - "proton_9.0_arm64ec_add_steam"
-          - "experimental_8.0"
-          - "proton_8.0"
-          - "proton_8.0-rc"
-          - "experimental_7.0"
-          - "proton_7.0"
-          - "proton_7.0-rc"
-          - "experimental_6.3"
-          - "proton_6.3"
-          - "proton_6.3-next"
-          - "proton_6.3-rc"
-          - "experimental_5.13"
-          - "proton_5.13"
-          - "proton_5.13-next"
-          - "proton_5.0"
-          - "proton_5.0-next"
-          - "proton_4.11"
-          - "proton_4.2"
-          - "proton_3.16"
-          - "proton_3.7"
           - "arm64ec-direct-syscall-stack"
           - "arm64ec-ec-bitmap-range"
           - "arm64ec-emulator-notifications"
@@ -327,33 +277,6 @@ on:
           - "experimental_10.0"
           - "proton_10.0"
           - "proton_10.0-rc"
-          - "experimental_9.0"
-          - "proton_9.0"
-          - "proton_9.0-rc"
-          - "experimental_8.0"
-          - "proton_8.0"
-          - "proton_8.0-rc"
-          - "experimental_7.0"
-          - "proton_7.0"
-          - "proton_7.0-rc"
-          - "experimental_6.3"
-          - "proton_6.3"
-          - "proton_6.3-next"
-          - "proton_6.3-rc"
-          - "experimental_5.13"
-          - "experimental_5.13-dxvk-d3d11-funny-refcount"
-          - "proton_5.13"
-          - "proton_5.13-next"
-          - "proton_5.13-update-toolchain"
-          - "proton_5.0"
-          - "proton_5.0-next"
-          - "proton_4.11-2-vkd3d"
-          - "proton_4.11"
-          - "proton_4.11-next"
-          - "proton_4.2"
-          - "proton_4.2-log-all"
-          - "proton_3.16"
-          - "proton_3.7"
           - "bleeding-edge"
           - "dxvk-vrclient"
           - "makefile-buildsystem"
@@ -370,10 +293,9 @@ on:
           - staging
           - staging-tkg
           - staging-tkg-fsync
-          - proton-9.0-x86_64
 
       wine_version:
-        description: 'Wine 版本 (仅 Wine 构建)'
+        description: 'Wine 版本（最低 10，latest 为最新版本）'
         required: false
         default: 'latest'
         type: string
@@ -682,6 +604,7 @@ jobs:
             echo "PROTON_SOURCE_COMMIT=$PROTON_SOURCE_COMMIT"
             echo "WINE_SOURCE_COMMIT=$WINE_SOURCE_COMMIT"
           } >> "$GITHUB_ENV"
+          python3 "$GITHUB_WORKSPACE/patches/check_wine_version.py" "$WINE_SOURCE_DIR"
           cd "$WINE_SOURCE_DIR"
           echo "Wine HEAD: ${WINE_SOURCE_COMMIT}"
           # 只初始化 Wine 自身的子模块，不拉取 Proton 的其他发行版组件。
@@ -2485,6 +2408,7 @@ jobs:
 
           fi
 
+          python3 "$GITHUB_WORKSPACE/patches/check_wine_version.py" "$PWD"
           echo "BUILD_NAME=$BUILD_NAME" >> "$GITHUB_ENV"
 
           echo "WINE_VERSION_ACTUAL=$WINE_VERSION_ACTUAL" >> "$GITHUB_ENV"
