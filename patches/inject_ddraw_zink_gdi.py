@@ -79,11 +79,12 @@ SITES = [
      "        goto gdi_path;\n",
      "before"),
 
-    ("dlls/ddraw/surface.c", "gdi_path label",
-     ("gdi_path:",),
-     '    TRACE("frontbuffer path=gdi surface %p caps %#lx coop %#lx swapchain_window %p foreground %p gdi_front %d rect %s read %d swap_interval %u.\\n",\n',
-     "gdi_path:\n",
-     "before"),
+     ("dlls/ddraw/surface.c", "gdi_path label",
+      ("gdi_path:",),
+      ['    TRACE("frontbuffer path=gdi surface %p caps %#lx coop %#lx swapchain_window %p foreground %p gdi_front %d rect %s read %d swap_interval %u.\\n",\n',
+       "    wined3d_texture = ddraw_surface_get_default_texture(surface, read ? (rect ? DDRAW_SURFACE_RW : DDRAW_SURFACE_WRITE)\n"],
+      "gdi_path:\n",
+      "before"),
 ]
 
 
@@ -131,13 +132,20 @@ def main():
             if any(m in text for m in markers):
                 print("already: %s (%s)" % (rel, name))
                 continue
-            count = text.count(anchor)
-            if count != 1:
-                print("skip: %s (%s) anchor count=%d (expected 1)" % (rel, name, count))
+            # anchor may be a single string or a list of fallback candidates.
+            candidates = anchor if isinstance(anchor, list) else [anchor]
+            chosen = None
+            for cand in candidates:
+                if text.count(cand) == 1:
+                    chosen = cand
+                    break
+            if chosen is None:
+                counts = ",".join(str(text.count(c)) for c in candidates)
+                print("skip: %s (%s) anchor counts=[%s] (expected one ==1)" % (rel, name, counts))
                 print("skip")
                 return 0
-            replacement = (anchor + code) if where == "after" else (code + anchor)
-            texts[rel] = text.replace(anchor, replacement, 1)
+            replacement = (chosen + code) if where == "after" else (code + chosen)
+            texts[rel] = text.replace(chosen, replacement, 1)
             any_injected = True
             print("injected(plan): %s (%s)" % (rel, name))
 
