@@ -691,6 +691,16 @@ jobs:
             echo "无 .gitmodules —— 跳过 submodule 初始化"
           fi
 
+          # Pipetto Proton 9 源码缺少手写的 winebuild/build.h；与现有 Wine WOW64 修复使用相同版本。
+          if [ "$PROTON_REPO" = "Pipetto-crypto/wine" ] && [ "$PROTON_BRANCH" = "proton-9.0-x86_64" ] && [ ! -f tools/winebuild/build.h ]; then
+            test -f tools/winebuild/import.c
+            echo "补齐 Pipetto Proton 9 tools/winebuild/build.h（wine-9.0）"
+            curl -fSL --retry 5 --retry-all-errors --connect-timeout 15 --max-time 120 \
+              https://raw.githubusercontent.com/wine-mirror/wine/wine-9.0/tools/winebuild/build.h \
+              -o tools/winebuild/build.h
+            test -s tools/winebuild/build.h
+          fi
+
       - name: 应用 Proton Wine 补丁
         env:
           APPLY_DWPROTON_TERMUX: ${{ vars.APPLY_DWPROTON_TERMUX || 'false' }}
