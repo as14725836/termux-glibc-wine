@@ -805,6 +805,30 @@ jobs:
             fi
           fi
 
+      - name: 应用 winegstreamer 动态视频尺寸修复（9c3f05c，所有构建分支）
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] && [ -d "$SRC/dlls/winegstreamer" ] || {
+            echo "ERROR: winegstreamer 源码目录不存在: $SRC" >&2; exit 1;
+          }
+          # Equivalent to as14725836/wine@9c3f05cd80004527b3d633cbdf72caa18ecc7445.
+          _out="$(python3 "$GITHUB_WORKSPACE/patches/inject_winegstreamer_videoscale.py" "$SRC")" || {
+            printf '%s\n' "$_out"; exit 1;
+          }
+          printf '%s\n' "$_out"
+          _res="$(printf '%s\n' "$_out" | tail -n 1)"
+          case "$_res" in
+            injected|already) echo "OK: winegstreamer videoscale 9c3f05c: $_res" ;;
+            not-applicable)
+              echo "::warning::此旧版本没有 wg_parser.c 视频处理链，9c3f05c 不适用。"
+              ;;
+            *) echo "ERROR: winegstreamer videoscale 修复未完成: $_res" >&2; exit 1 ;;
+          esac
       - name: 应用 DDraw Zink/Turnip -> GDI 播放修复（所有构建分支）
         shell: bash
         run: |
@@ -2854,6 +2878,30 @@ jobs:
       # 整屏 ClipCursor/SetCapture 会留下覆盖 X 屏幕的指针抓取，两个问题同样存在。
       # 单独成步，避免撑爆「构建 Wine WOW64」那一步的脚本长度上限（21000 字符）。
       # ============================================================
+      - name: 应用 winegstreamer 动态视频尺寸修复（9c3f05c，所有构建分支）
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="${WINE_SOURCE_TREE:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] && [ -d "$SRC/dlls/winegstreamer" ] || {
+            echo "ERROR: winegstreamer 源码目录不存在: $SRC" >&2; exit 1;
+          }
+          # Equivalent to as14725836/wine@9c3f05cd80004527b3d633cbdf72caa18ecc7445.
+          _out="$(python3 "$GITHUB_WORKSPACE/patches/inject_winegstreamer_videoscale.py" "$SRC")" || {
+            printf '%s\n' "$_out"; exit 1;
+          }
+          printf '%s\n' "$_out"
+          _res="$(printf '%s\n' "$_out" | tail -n 1)"
+          case "$_res" in
+            injected|already) echo "OK: winegstreamer videoscale 9c3f05c: $_res" ;;
+            not-applicable)
+              echo "::warning::此旧版本没有 wg_parser.c 视频处理链，9c3f05c 不适用。"
+              ;;
+            *) echo "ERROR: winegstreamer videoscale 修复未完成: $_res" >&2; exit 1 ;;
+          esac
       - name: 应用 DDraw Zink/Turnip -> GDI 播放修复（所有构建分支）
         shell: bash
         run: |
