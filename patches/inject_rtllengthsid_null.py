@@ -23,8 +23,14 @@ OLD_COPY = re.compile(
     r'(NTSTATUS\s+WINAPI\s+RtlCopySid\s*\([^)]*\)\s*\{\s*\n)'
     r'(\s*)(DWORD\s+len\s*=\s*RtlLengthSid\s*\(\s*source\s*\)\s*;)',
     re.MULTILINE)
-RE_LEN_GUARDED = re.compile(r'RtlLengthSid\s*\(\s*PSID\s+pSid\s*\).{0,240}if\s*\(\s*!\s*pSid\s*\)', re.S)
-RE_COPY_GUARDED = re.compile(r'RtlCopySid\s*\([^)]*\).{0,240}if\s*\(\s*!\s*source\s*\)', re.S)
+# Guarded detection is anchored to the function DEFINITION (WINAPI ...),
+# not to a call site, and accepts the common source parameter names.
+RE_LEN_GUARDED = re.compile(
+    r'\bDWORD\s+WINAPI\s+RtlLengthSid\s*\(\s*PSID\s+pSid\s*\)'
+    r'.{0,260}?if\s*\(\s*!\s*pSid\b', re.S)
+RE_COPY_GUARDED = re.compile(
+    r'\b(?:NTSTATUS|BOOLEAN)\s+WINAPI\s+RtlCopySid\s*\([^)]*\)'
+    r'.{0,260}?if\s*\(\s*!\s*(?:source|pSourceSid)\b', re.S)
 
 def inject(p):
     if not os.path.isfile(p):
