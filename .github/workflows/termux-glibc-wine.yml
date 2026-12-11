@@ -795,6 +795,31 @@ jobs:
             fi
           fi
 
+      - name: 应用 DDraw Zink/Turnip -> GDI 播放修复（所有构建分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "SKIP: Wine 源码目录未记录"; exit 0; }
+          _inj="${GITHUB_WORKSPACE}/patches/inject_ddraw_zink_gdi.py"
+          if [ ! -f "$_inj" ]; then
+            echo "ERROR: 注入脚本缺失: $_inj" >&2; exit 1
+          fi
+          _out="$(python3 "$_inj" "$SRC" 2>&1)" || _out="failed"
+          printf '%s\n' "$_out"
+          _res="$(printf '%s\n' "$_out" | tail -n 1)"
+          case "$_res" in
+            injected) echo "OK: DDraw Zink/Turnip GDI 修复已注入 (proton: ${PROTON_BRANCH:-n/a})" ;;
+            already)  echo "OK(already): DDraw Zink/Turnip GDI 修复已存在 (proton: ${PROTON_BRANCH:-n/a})" ;;
+            skip)
+              echo "WARN: 当前 Proton 源码布局与 DDraw GDI 修复不兼容，已跳过（未改动任何文件）"
+              echo "      详见上方 anchor 诊断；此分支将不带该播放修复。"
+              ;;
+            *) echo "ERROR: DDraw GDI 修复注入失败: $_res" >&2; exit 1 ;;
+          esac
       - name: 应用 Siglus WMP 视频播放补丁（版本自适应/幂等）
         shell: bash
         run: |
@@ -2798,6 +2823,31 @@ jobs:
       # 整屏 ClipCursor/SetCapture 会留下覆盖 X 屏幕的指针抓取，两个问题同样存在。
       # 单独成步，避免撑爆「构建 Wine WOW64」那一步的脚本长度上限（21000 字符）。
       # ============================================================
+      - name: 应用 DDraw Zink/Turnip -> GDI 播放修复（所有构建分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_TREE:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          _inj="${GITHUB_WORKSPACE}/patches/inject_ddraw_zink_gdi.py"
+          if [ ! -f "$_inj" ]; then
+            echo "ERROR: 注入脚本缺失: $_inj" >&2; exit 1
+          fi
+          _out="$(python3 "$_inj" "$SRC" 2>&1)" || _out="failed"
+          printf '%s\n' "$_out"
+          _res="$(printf '%s\n' "$_out" | tail -n 1)"
+          case "$_res" in
+            injected) echo "OK: DDraw Zink/Turnip GDI 修复已注入 (wine: ${WINE_BRANCH:-n/a})" ;;
+            already)  echo "OK(already): DDraw Zink/Turnip GDI 修复已存在 (wine: ${WINE_BRANCH:-n/a})" ;;
+            skip)
+              echo "WARN: 当前 Wine 源码布局与 DDraw GDI 修复不兼容，已跳过（未改动任何文件）"
+              echo "      详见上方 anchor 诊断；此分支将不带该播放修复。"
+              ;;
+            *) echo "ERROR: DDraw GDI 修复注入失败: $_res" >&2; exit 1 ;;
+          esac
       - name: winex11 虚拟桌面补丁（proton-9.0-x86_64）
         shell: bash
         if: ${{ github.event.inputs.wine_branch == 'proton-9.0-x86_64' }}
