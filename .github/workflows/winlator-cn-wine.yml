@@ -1842,6 +1842,11 @@ jobs:
             echo "WARN: pattern 的 arch 不是 win64（${ARCH_LINE:-<none>}），改用内置模板"
             cp -f "$SEED/system.reg" "$SEED/user.reg" "$WINEPREFIX/" 2>/dev/null || true
           fi
+          # Runner wineboot can fail and leave a registry-only template.
+          # Ship this build's real PE files so bootstrap completion cannot
+          # leave the main process without kernel32.dll (c0000135).
+          python3 "${GITHUB_WORKSPACE}/patches/winlator-cn/populate_prefix_pe.py" \
+            "$STAGE/$WINE_DIR" "$WINEPREFIX"
           # 必需：缺失会让 WineUtils.isWineprefixWasUpdated() 读 null 直接 NPE；
           # 内容必须为非0（wineboot 用 strtoul 比对 wine.inf mtime=0，相等会跳过字体注册）；1 强制首次 wineboot 重新注册字体
           printf '1\n' > "$WINEPREFIX/.update-timestamp"
