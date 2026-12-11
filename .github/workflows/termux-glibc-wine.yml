@@ -923,7 +923,7 @@ jobs:
       - name: 应用 win32u 字体灰度渲染（保留 hinting）
         shell: bash
         env:
-          APPLY_FONT_GRAYSCALE: 'false'
+          APPLY_FONT_GRAYSCALE: ${{ vars.APPLY_FONT_GRAYSCALE || 'false' }}
         run: |
           set -e
           if [ "${APPLY_FONT_GRAYSCALE:-false}" != "true" ]; then
@@ -2962,7 +2962,7 @@ jobs:
       - name: 应用 win32u 字体灰度渲染（保留 hinting）
         shell: bash
         env:
-          APPLY_FONT_GRAYSCALE: 'false'
+          APPLY_FONT_GRAYSCALE: ${{ vars.APPLY_FONT_GRAYSCALE || 'false' }}
         run: |
           set -e
           if [ "${APPLY_FONT_GRAYSCALE:-false}" != "true" ]; then
