@@ -624,6 +624,23 @@ else
 
 fi
 
+# 应用 DDraw Zink/Turnip -> GDI 前缓冲修复
+_DDRAW_INJECTOR="${GITHUB_WORKSPACE}/patches/inject_ddraw_zink_gdi.py"
+[ -f "$_DDRAW_INJECTOR" ] || { echo "!!! DDraw 注入器缺失: $_DDRAW_INJECTOR !!!" >&2; exit 1; }
+if ! _ddraw_out="$(python3 "$_DDRAW_INJECTOR" "$PWD" 2>&1)"; then
+  printf '%s\n' "$_ddraw_out"
+  echo "!!! DDraw GDI 注入器运行失败 !!!" >&2
+  exit 1
+fi
+printf '%s\n' "$_ddraw_out"
+_ddraw_result="$(printf '%s\n' "$_ddraw_out" | tail -n 1)"
+case "$_ddraw_result" in
+  injected) echo "OK: DDraw Zink/Turnip GDI 修复已注入" ;;
+  already)  echo "OK(already): DDraw Zink/Turnip GDI 修复已存在" ;;
+  skip)     echo "WARN: 当前 Wine 源码布局不匹配，DDraw GDI 修复跳过；未修改源码树" ;;
+  *)        echo "!!! DDraw 注入器返回异常状态: $_ddraw_result !!!" >&2; exit 1 ;;
+esac
+
 # 检查补丁残留
 if find . -name '*.rej' | grep -q .; then
   echo "!!! 存在未应用的补丁片段 !!!"

@@ -782,6 +782,34 @@ jobs:
           bash "${GITHUB_WORKSPACE}/patches/winlator-cn/rewrite_termux_paths.sh" "$PWD" \
             || echo "WARN: rewrite_termux_paths.sh 执行失败"
 
+      - name: 应用 DDraw Zink/Turnip -> GDI 前缓冲修复
+        shell: bash
+        run: |
+          set -e
+          python3 -B -m unittest discover -s "${GITHUB_WORKSPACE}/patches/tests" -p 'test_inject_ddraw_zink_gdi.py' -v
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          _inj="${GITHUB_WORKSPACE}/patches/inject_ddraw_zink_gdi.py"
+          [ -f "$_inj" ] || { echo "ERROR: DDraw 注入脚本缺失: $_inj" >&2; exit 1; }
+          if ! _out="$(python3 "$_inj" "$SRC" 2>&1)"; then
+            printf '%s\n' "$_out"
+            echo "ERROR: DDraw GDI 注入器运行失败" >&2
+            exit 1
+          fi
+          printf '%s\n' "$_out"
+          _res="$(printf '%s\n' "$_out" | tail -n 1)"
+          case "$_res" in
+            injected) echo "OK: DDraw Zink/Turnip GDI 修复已注入 (proton: ${PROTON_BRANCH:-n/a})" ;;
+            already)  echo "OK(already): DDraw Zink/Turnip GDI 修复已存在 (proton: ${PROTON_BRANCH:-n/a})" ;;
+            skip)
+              echo "::warning::当前 Proton 源码布局不匹配，DDraw GDI 修复跳过；未修改源码树"
+              ;;
+            *) echo "ERROR: DDraw GDI 注入器返回异常状态: $_res" >&2; exit 1 ;;
+          esac
+
       - name: 应用 Siglus WMP 视频播放补丁（版本自适应/幂等）
         shell: bash
         run: |
