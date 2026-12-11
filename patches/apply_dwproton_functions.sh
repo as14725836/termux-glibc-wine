@@ -6,7 +6,7 @@
 #   - 按 series 顺序 git apply --check 后再 git apply
 #   - 仅当补丁能干净应用（git apply --check 通过）时才实际应用
 #   - 不兼容的源码分支自动 SKIP，不中断构建
-#   - 成功后执行 git diff --check
+#   - 仅检查补丁新增内容的空白；失败时只撤销本脚本已应用的补丁
 set -uo pipefail
 SRC="${1:-.}"
 P_DIR="${GITHUB_WORKSPACE}/patches/dwproton-functions"
@@ -56,19 +56,31 @@ fi
 
 # 3) 实际应用
 applied=0
+applied_patches=()
+rollback_own_patches() {
+  local i
+  for ((i=${#applied_patches[@]}-1; i>=0; i--)); do
+    if ! git apply --reverse --whitespace=nowarn "${P_DIR}/${applied_patches[i]}"; then
+      echo "ERROR: 无法撤销 ${applied_patches[i]}，保留当前源码以便诊断" >&2
+      return 1
+    fi
+  done
+}
 while IFS= read -r patch || [ -n "$patch" ]; do
   case "$patch" in ''|\#*) continue ;; esac
   echo "=== Applying ${patch} ==="
   git apply --whitespace=error-all "${P_DIR}/${patch}" || {
     echo "WARN: ${patch} 应用失败，回滚已应用补丁"
-    git checkout -- . 2>/dev/null || true
-    git clean -fd -- dlls/winmm 2>/dev/null || true
+    rollback_own_patches || exit 1
     exit 0
   }
+  applied_patches+=("$patch")
   applied=$((applied+1))
 done < "${P_DIR}/series"
 
-git diff --check || { echo "WARN: git diff --check 失败，回滚"; git checkout -- . 2>/dev/null || true; exit 0; }
+# --whitespace=error-all above validates every added line in our patches.
+# Checking the whole diff also sees earlier staging/compatibility edits.
+# Their whitespace must not cause unrelated fixes to be discarded.
 
 echo "APPLIED: ${applied} patch(es); patchset ${PSHA:0:12}"
 echo "BASE_COMMIT=${BASE_ACTUAL}" >> "${GITHUB_ENV}"
