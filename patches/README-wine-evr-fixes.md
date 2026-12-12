@@ -320,3 +320,15 @@ warn:dxva2:video_processor_VideoProcessBlt Failed to copy sample 0, hr 0x8876086
 4. 每 60 帧的统计行改为 `convert+upload N ms/frame ... upload blit|default-pool`。
 
 新增日志关键字：`blit upload failed`、`upload blit`、`upload default-pool`。
+
+### EVR CPU fallback performance (1080p OP)
+
+After a device rejects the system-memory blit upload, subsequent frames skip the
+unused system-memory conversion and convert directly into the existing fallback
+surface once. The initial failed probe may still convert twice. Upload failure
+state belongs to each input stream and resets when surfaces are recreated.
+System-memory-only caches are reused, and clearing media types releases both
+cached surfaces. Failed conversion no longer returns stale system-memory pixels.
+
+The conversion/interval counters remain available for before/after measurements.
+This removes redundant work; actual playback gains require testing the new build.
