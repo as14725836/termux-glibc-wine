@@ -332,3 +332,27 @@ cached surfaces. Failed conversion no longer returns stale system-memory pixels.
 
 The conversion/interval counters remain available for before/after measurements.
 This removes redundant work; actual playback gains require testing the new build.
+
+
+### MF output allocator notification loop
+
+The OP investigation snapshot shows repeated sample-copier ProcessOutput calls
+with no intervening input copying, followed by release of the unused output
+sample and a new allocator notification. Wine 11.23 allocates an output sample
+before asking the MFT for output; on NEED_MORE_INPUT it releases that sample.
+With a tracked sink allocator this release can schedule another attempt without
+new input, producing an asynchronous retry loop.
+
+`wow64/fix_mf_output_sample_reuse.py` retains the unused output sample on
+MF_E_TRANSFORM_NEED_MORE_INPUT, reuses it on the next pull, and releases it when
+the stream events are discarded (including flush/teardown). The mechanism is
+based on the newer Wine session implementation. The capacity check uses buffer
+maximum lengths, since unused buffers can have zero current length. Source
+trees with an existing allocated_sample cache are left intact. Unsupported
+anchors fail before writing the source. All three workflows invoke it alongside
+the EVR sample allocation fix for their Wine/Proton build paths.
+
+This targets the no-progress retry loop. It does not establish that the separate
+host pthread assertion is fixed, nor that 1080p/60 fps conversion is fast enough
+on the device. The observed approximately 22 fps conversion path and audible
+A/V offset still require an Android playback comparison.
