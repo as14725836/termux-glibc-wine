@@ -458,6 +458,12 @@ jobs:
       # GStreamer decoders sysroot（用 1.29.2 头文件/版本替换 apt 的 1.22.0）
       # --------------------------------------------------------
 
+      - name: 缓存 GStreamer 下载包
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/wine-deps/gstreamer
+          key: gst-archive-v1-${{ vars.GST_DECODERS_REPO || 'as14725836/termux-glibc-GStreamer' }}-${{ vars.GST_DECODERS_VERSION || '1.29.2' }}
+
       - name: 安装 GStreamer decoders sysroot
         shell: bash
         env:
@@ -471,11 +477,19 @@ jobs:
           mkdir -p "${DEST}"
           echo "GStreamer decoders: ${GST_REPO} @ ${GST_TAG}"
           ASSET_URL="https://github.com/${GST_REPO}/releases/download/${GST_TAG}/${ASSET}"
-          curl -fSL --retry 5 --retry-all-errors --max-time 900 \
-            -o /tmp/gst-decoders.tar.gz "${ASSET_URL}"
-          tar -tzf /tmp/gst-decoders.tar.gz >/dev/null
+          ARCHIVE_DIR="$HOME/.cache/wine-deps/gstreamer"
+          ARCHIVE="${ARCHIVE_DIR}/${ASSET}"
+          mkdir -p "${ARCHIVE_DIR}"
+          if ! tar -tzf "${ARCHIVE}" >/dev/null 2>&1; then
+            curl -fSL --retry 5 --retry-all-errors --max-time 900 \
+              -o "${ARCHIVE}.part" "${ASSET_URL}"
+            tar -tzf "${ARCHIVE}.part" >/dev/null
+            mv "${ARCHIVE}.part" "${ARCHIVE}"
+          else
+            echo "使用缓存的 GStreamer 下载包: ${ASSET}"
+          fi
 
-          tar -xzf /tmp/gst-decoders.tar.gz -C "${DEST}" --strip-components=1   # 去掉 'glibc/' 顶层
+          tar -xzf "${ARCHIVE}" -C "${DEST}" --strip-components=1   # 去掉 'glibc/' 顶层
           test -f "${DEST}/lib/pkgconfig/gstreamer-1.0.pc"
 
           # 生成“仅 GStreamer”的 pkg-config 目录（遵守两个约束）：
@@ -530,8 +544,22 @@ jobs:
       - name: 启用 ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
-          key: ${{ github.job }}-${{ github.ref }}
+          # ccache 校验源码、头文件和编译参数；不按每次提交分割缓存。
+          key: ccache-v2-${{ runner.os }}-${{ runner.arch }}-build-proton-${{ format('{0}-{1}', env.PROTON_REPO, env.PROTON_BRANCH) }}
+          # 新分组首次运行可回退到原有任务缓存，避免全部冷启动。
+          restore-keys: ${{ github.job }}-${{ github.ref }}
           max-size: 5G
+          append-timestamp: true
+          verbose: 1
+
+      - name: 配置 ccache 并重置本次统计
+        shell: bash
+        run: |
+          # runner 镜像更新可能仅改变编译器 mtime，用内容校验编译器。
+          ccache --set-config=compiler_check=content
+          ccache --set-config=compression=true
+          ccache --zero-stats
+          ccache --show-config
 
       # ========================================================
       # FFmpeg（winedmo 依赖）
@@ -1868,6 +1896,14 @@ jobs:
 # Wine WOW64
 # ============================================================
 
+      - name: 本次编译缓存统计
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          if command -v ccache >/dev/null 2>&1; then
+            ccache --show-stats --verbose
+          fi
+
   build-wine-wow64:
 
     runs-on: ubuntu-24.04
@@ -2000,6 +2036,12 @@ jobs:
       # GStreamer decoders sysroot（用 1.29.2 头文件/版本替换 apt 的 1.22.0）
       # --------------------------------------------------------
 
+      - name: 缓存 GStreamer 下载包
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/wine-deps/gstreamer
+          key: gst-archive-v1-${{ vars.GST_DECODERS_REPO || 'as14725836/termux-glibc-GStreamer' }}-${{ vars.GST_DECODERS_VERSION || '1.29.2' }}
+
       - name: 安装 GStreamer decoders sysroot
         shell: bash
         env:
@@ -2013,11 +2055,19 @@ jobs:
           mkdir -p "${DEST}"
           echo "GStreamer decoders: ${GST_REPO} @ ${GST_TAG}"
           ASSET_URL="https://github.com/${GST_REPO}/releases/download/${GST_TAG}/${ASSET}"
-          curl -fSL --retry 5 --retry-all-errors --max-time 900 \
-            -o /tmp/gst-decoders.tar.gz "${ASSET_URL}"
-          tar -tzf /tmp/gst-decoders.tar.gz >/dev/null
+          ARCHIVE_DIR="$HOME/.cache/wine-deps/gstreamer"
+          ARCHIVE="${ARCHIVE_DIR}/${ASSET}"
+          mkdir -p "${ARCHIVE_DIR}"
+          if ! tar -tzf "${ARCHIVE}" >/dev/null 2>&1; then
+            curl -fSL --retry 5 --retry-all-errors --max-time 900 \
+              -o "${ARCHIVE}.part" "${ASSET_URL}"
+            tar -tzf "${ARCHIVE}.part" >/dev/null
+            mv "${ARCHIVE}.part" "${ARCHIVE}"
+          else
+            echo "使用缓存的 GStreamer 下载包: ${ASSET}"
+          fi
 
-          tar -xzf /tmp/gst-decoders.tar.gz -C "${DEST}" --strip-components=1   # 去掉 'glibc/' 顶层
+          tar -xzf "${ARCHIVE}" -C "${DEST}" --strip-components=1   # 去掉 'glibc/' 顶层
           test -f "${DEST}/lib/pkgconfig/gstreamer-1.0.pc"
 
           # 生成“仅 GStreamer”的 pkg-config 目录（遵守两个约束）：
@@ -2071,8 +2121,22 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2
 
         with:
-          key: ${{ github.job }}-${{ github.ref }}
+          # ccache 校验源码、头文件和编译参数；不按每次提交分割缓存。
+          key: ccache-v2-${{ runner.os }}-${{ runner.arch }}-build-wine-wow64-${{ format('{0}-{1}', inputs.wine_branch, inputs.wine_version) }}
+          # 新分组首次运行可回退到原有任务缓存，避免全部冷启动。
+          restore-keys: ${{ github.job }}-${{ github.ref }}
           max-size: 5G
+          append-timestamp: true
+          verbose: 1
+
+      - name: 配置 ccache 并重置本次统计
+        shell: bash
+        run: |
+          # runner 镜像更新可能仅改变编译器 mtime，用内容校验编译器。
+          ccache --set-config=compiler_check=content
+          ccache --set-config=compression=true
+          ccache --zero-stats
+          ccache --show-config
 
       # ========================================================
       # FFmpeg（winedmo 依赖）
@@ -4294,4 +4358,12 @@ jobs:
 
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 本次编译缓存统计
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          if command -v ccache >/dev/null 2>&1; then
+            ccache --show-stats --verbose
+          fi
 
