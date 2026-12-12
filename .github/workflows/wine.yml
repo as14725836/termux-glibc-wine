@@ -71,7 +71,7 @@ on:
         type: string
       # BEGIN GENERATED: gamenative_branch
       gamenative_branch:
-        description: 'GameNative/proton-wine 分支（共 148 个，按版本降序；wine_branch=proton-gamenative 时生效）'
+        description: 'GameNative/proton-wine 分支（共 149 个，按版本降序；wine_branch=proton-gamenative 时生效）'
         required: false
         default: 'proton_11.0-2'
         type: choice
@@ -156,6 +156,7 @@ on:
           - 'fix/dotage-proton-xinput-capture'
           - 'fix/dotage-proton-xinput-diagnostic'
           - 'fix/dropduchy-proton-startup-diagnostic'
+          - 'fix/dwarf-fortress-proton-allocation-retry'
           - 'fix/enderal-proton-wma-decoder-fix'
           - 'fix/fallout4-proton-input-enumeration-fix'
           - 'fix/fm27-proton-seh-diagnostic'
