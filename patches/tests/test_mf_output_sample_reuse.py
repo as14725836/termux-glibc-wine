@@ -27,6 +27,27 @@ class ReuseTests(unittest.TestCase):
             self.assertIn('upstream', fix.patch(root))
             self.assertEqual(path.read_text(), 'stream->allocated_sample')
 
+    def test_upstream_cache_capacity(self):
+        original = ("stream->allocated_sample\n"
+                    "    DWORD buffer_size, sample_size, input;\n"
+                    "if (SUCCEEDED(IMFSample_GetTotalLength(*sample, &sample_size)) && sample_size >= buffer_size)\n"
+                    "static HRESULT transform_get_external_output_sample(")
+        with tempfile.TemporaryDirectory() as root:
+            path = pathlib.Path(root) / 'dlls/mf/session.c'
+            path.parent.mkdir(parents=True)
+            path.write_text(original)
+            self.assertEqual(fix.patch(root), 'patched upstream cache capacity')
+            result = path.read_text()
+            self.assertNotIn('sample_size', result)
+            self.assertIn('termux_mf_output_sample_capacity(*sample) >= buffer_size', result)
+            self.assertEqual(fix.patch(root), 'already patched upstream cache capacity')
+            self.assertEqual(path.read_text(), result)
+            path.write_text(original.replace('buffer_size, sample_size, input', 'different_declaration'))
+            before = path.read_text()
+            with self.assertRaises(RuntimeError):
+                fix.patch(root)
+            self.assertEqual(path.read_text(), before)
+
     def test_compiled_sample_lifecycle(self):
         release = fix.EDITS[1][1].split('    while (')[0]
         reuse = fix.EDITS[2][1].split('    if (!(topo_node')[0]

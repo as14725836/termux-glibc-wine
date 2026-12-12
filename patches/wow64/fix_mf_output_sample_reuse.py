@@ -73,8 +73,25 @@ def patch(root):
     text = path.read_text()
     if 'termux_mf_output_sample_reuse' in text:
         return 'already patched'
+    if 'static UINT64 termux_mf_output_sample_capacity(' in text:
+        return 'already patched upstream cache capacity'
     if 'stream->allocated_sample' in text:
-        return 'upstream sample cache present'
+        old_check = 'SUCCEEDED(IMFSample_GetTotalLength(*sample, &sample_size)) && sample_size >= buffer_size'
+        if old_check not in text:
+            return 'upstream sample cache present'
+        # Match the declaration too, avoiding an unused variable after replacement.
+        upstream_edits = [
+            ('    DWORD buffer_size, sample_size, input;\n',
+             '    DWORD buffer_size, input;\n'),
+            (old_check, 'termux_mf_output_sample_capacity(*sample) >= buffer_size'),
+            EDITS[4],
+        ]
+        for old, new in upstream_edits:
+            if text.count(old) != 1:
+                raise RuntimeError('unsupported upstream cache anchor: ' + old.splitlines()[0])
+            text = text.replace(old, new, 1)
+        path.write_text(text)
+        return 'patched upstream cache capacity'
     for old, new in EDITS:
         if text.count(old) != 1:
             raise RuntimeError('unsupported anchor: ' + old.splitlines()[0])
