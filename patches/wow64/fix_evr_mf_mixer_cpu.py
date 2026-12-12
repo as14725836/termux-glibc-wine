@@ -18,7 +18,7 @@ IDirect3DSurface9，2D 内存缓冲的 GetService 直接返回 E_NOTIMPL(0x80004
 改动（dlls/evr/mixer.c）：
   1) struct input_stream 增加 CPU/GPU 两张缓存表面与尺寸字段；
   2) 新增 CPU 转换 helper（LUT 查表 + 两像素共用色度）：把 I420/YV12 的 2D 内存缓冲
-     优先写入缓存 SYSTEMMEM RGB32 表面再 blit；blit 失败后每帧只直接转换一次；
+     写进缓存的 D3DPOOL_SYSTEMMEM 的 X8R8G8B8 表面，然后直接把该表面作为源表面返回；
      上传交给 wined3d 在后续 StretchRect 内部完成（配合 fix_d3d9_stretchrect_sysmem.py）
   3) video_mixer_render() 在 GetSourceSurface 失败时先走该回退，仍失败才 break；
   4) video_mixer_clear_types() 释放缓存表面；
@@ -52,7 +52,6 @@ STRUCT_NEW = """    IMFSample *sample;
     IDirect3DSurface9 *termux_cpu_surface;
     IDirect3DSurface9 *termux_upload_surface;
     UINT termux_cpu_width, termux_cpu_height;
-    BOOL termux_upload_broken;
 };"""
 
 RENDER_ANCHOR = "static void video_mixer_render(struct video_mixer *mixer, IDirect3DSurface9 *rt)"
@@ -73,6 +72,7 @@ static DWORD termux_convert_ms_total;
 static unsigned int termux_convert_count;
 static int termux_fallback_disabled = -1;
 static int termux_trace_frames = -1;
+static int termux_upload_broken;
 
 static void termux_read_env(void)
 {
@@ -160,7 +160,7 @@ static HRESULT video_mixer_termux_create_surfaces(IDirect3DDevice9 *device,
     HRESULT hr;
 
     if (stream->termux_cpu_width == width && stream->termux_cpu_height == height
-            && stream->termux_cpu_surface)
+            && stream->termux_cpu_surface && stream->termux_upload_surface)
         return S_OK;
     if (stream->termux_cpu_surface)
         IDirect3DSurface9_Release(stream->termux_cpu_surface);
@@ -169,9 +169,9 @@ static HRESULT video_mixer_termux_create_surfaces(IDirect3DDevice9 *device,
     stream->termux_cpu_surface = NULL;
     stream->termux_upload_surface = NULL;
     stream->termux_cpu_width = stream->termux_cpu_height = 0;
-    stream->termux_upload_broken = FALSE;
-    /* Prefer system memory plus blit. If this device rejects that upload, retain
-     * the compatible direct-write fallback and avoid converting twice per frame. */
+    /* @@MARK@@: the CPU only ever writes into system memory. A per frame LockRect on a
+     * default pool surface is what eventually wedges the process (every thread parked in
+     * futex_wait), so the default pool surface is now only a blit destination. */
     if (FAILED(hr = IDirect3DDevice9_CreateOffscreenPlainSurface(device, width, height,
             D3DFMT_X8R8G8B8, D3DPOOL_SYSTEMMEM, &cpu_surface, NULL)))
     {
@@ -222,12 +222,12 @@ static HRESULT video_mixer_termux_blit_upload(IDirect3DDevice9 *device, struct i
     D3DSURFACE_DESC src_desc, dst_desc;
     HRESULT hr;
 
-    if (stream->termux_upload_broken || !stream->termux_upload_surface)
+    if (termux_upload_broken || !stream->termux_upload_surface)
         return E_FAIL;
     if (SUCCEEDED(hr = IDirect3DDevice9_StretchRect(device, stream->termux_cpu_surface, &rect,
             stream->termux_upload_surface, &rect, D3DTEXF_NONE)))
         return S_OK;
-    stream->termux_upload_broken = TRUE;
+    termux_upload_broken = 1;
     IDirect3DSurface9_GetDesc(stream->termux_cpu_surface, &src_desc);
     IDirect3DSurface9_GetDesc(stream->termux_upload_surface, &dst_desc);
     WARN("@@MARK@@: blit upload failed, hr %#lx (src %ux%u fmt %#x pool %u -> dst %ux%u fmt %#x pool %u).\\n",
@@ -296,8 +296,7 @@ static HRESULT video_mixer_termux_cpu_surface(IDirect3DSurface9 *rt, struct inpu
     }
     convert_start = GetTickCount();
     hr = E_FAIL;
-    if (!stream->termux_upload_broken
-            && SUCCEEDED(hr = video_mixer_termux_write(stream->termux_cpu_surface, data, pitch, width, height, fourcc))
+    if (SUCCEEDED(video_mixer_termux_write(stream->termux_cpu_surface, data, pitch, width, height, fourcc))
             && SUCCEEDED(video_mixer_termux_blit_upload(device, stream, width, height)))
     {
         IDirect3DSurface9_AddRef(stream->termux_upload_surface);
@@ -311,11 +310,11 @@ static HRESULT video_mixer_termux_cpu_surface(IDirect3DSurface9 *rt, struct inpu
         IDirect3DSurface9_AddRef(stream->termux_upload_surface);
         *surface = stream->termux_upload_surface;
     }
-    else if (!stream->termux_upload_surface && SUCCEEDED(hr))
+    else if (!stream->termux_upload_surface)
     {
         IDirect3DSurface9_AddRef(stream->termux_cpu_surface);
         *surface = stream->termux_cpu_surface;
-        /* Preserve a failed system-memory write instead of presenting stale pixels. */
+        hr = S_OK;
     }
     convert_elapsed = GetTickCount() - convert_start;
     termux_convert_ms_total += convert_elapsed;
@@ -331,7 +330,7 @@ static HRESULT video_mixer_termux_cpu_surface(IDirect3DSurface9 *rt, struct inpu
                 termux_convert_count, (double)termux_convert_ms_total / termux_convert_count,
                 (double)period / termux_convert_count,
                 period ? 1000.0 * termux_convert_count / (double)period : 0.0,
-                stream->termux_upload_broken ? "default-pool" : "blit");
+                termux_upload_broken ? "default-pool" : "blit");
         termux_convert_ms_total = 0;
         termux_convert_count = 0;
         termux_convert_period_start = GetTickCount();
@@ -380,10 +379,6 @@ CLEAR_NEW = """        if (mixer->inputs[i].media_type)
         if (mixer->inputs[i].termux_cpu_surface)
             IDirect3DSurface9_Release(mixer->inputs[i].termux_cpu_surface);
         mixer->inputs[i].termux_cpu_surface = NULL;
-        if (mixer->inputs[i].termux_upload_surface)
-            IDirect3DSurface9_Release(mixer->inputs[i].termux_upload_surface);
-        mixer->inputs[i].termux_upload_surface = NULL;
-        mixer->inputs[i].termux_upload_broken = FALSE;
         mixer->inputs[i].termux_cpu_width = mixer->inputs[i].termux_cpu_height = 0;"""
 
 

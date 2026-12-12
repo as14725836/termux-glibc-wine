@@ -1351,7 +1351,6 @@ jobs:
           fi
           python3 "$_P/wow64/fix_evr_dxva2.py" .. || echo "WARN: evr-dxva2 inject"
           python3 "$_P/wow64/fix_evr_mf_samples.py" .. || echo "WARN: evr-mf-samples inject"
-          python3 "$_P/wow64/fix_mf_output_sample_reuse.py" ..
           python3 "$_P/wow64/fix_evr_mf_mixer_cpu.py" .. || echo "WARN: evr-mf-mixer-cpu inject"
           python3 "$_P/wow64/fix_d3d9_stretchrect_sysmem.py" .. || echo "WARN: d3d9-stretch-sysmem inject"
       # ============================================================

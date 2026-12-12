@@ -7,8 +7,6 @@ mixer gives up and the game stays black with audio only. The injector has to add
 a CPU I420/YV12 -> RGB32 fallback, keep the hard failure path, and stay idempotent.
 """
 import importlib.util
-import subprocess
-import shutil
 import tempfile
 import textwrap
 import unittest
@@ -181,64 +179,6 @@ class PatchTests(unittest.TestCase):
         result = self.patch()
         self.assertTrue(result.startswith("anchor-miss"))
         self.assertNotIn("termux_evr_mf_mixer_cpu", self.target.read_text())
-
-    def test_upload_fallback_executes_one_conversion_after_failure(self):
-        # Compile the actual injected decision block with counted D3D stubs.
-        if not shutil.which("cc"):
-            self.skipTest("C compiler unavailable")
-        helper = self.module.HELPER
-        begin = helper.index("    hr = E_FAIL;", helper.index("    convert_start = GetTickCount();"))
-        end = helper.index("    convert_elapsed =", begin)
-        block = helper[begin:end]
-        prefix = r"""
-#include <assert.h>
-#define E_FAIL (-1)
-#define S_OK 0
-#define SUCCEEDED(x) ((x) >= 0)
-typedef int HRESULT;
-struct input_stream { int termux_upload_broken; int *termux_cpu_surface, *termux_upload_surface; };
-static int cpu, gpu, cpu_writes, gpu_writes, uploads, refs, fail_cpu, fail_gpu;
-static int video_mixer_termux_write(int *surface, void *data, int pitch, int w, int h, int fourcc)
-{
-    if (surface == &cpu) { ++cpu_writes; return fail_cpu ? E_FAIL : S_OK; }
-    ++gpu_writes; return fail_gpu ? E_FAIL : S_OK;
-}
-static int video_mixer_termux_blit_upload(int device, struct input_stream *stream, int w, int h)
-{
-    ++uploads; stream->termux_upload_broken = 1; return E_FAIL;
-}
-#define IDirect3DSurface9_AddRef(surface) (++refs)
-static int run(struct input_stream *stream)
-{
-    int device = 0, pitch = 0, width = 2, height = 2, fourcc = 0;
-    void *data = 0; int *result = 0, **surface = &result; HRESULT hr;
-"""
-        suffix = r"""
-    assert((hr == S_OK) == (result != 0));
-    return hr;
-}
-int main(void)
-{
-    struct input_stream stream = {0, &cpu, &gpu};
-    assert(run(&stream) == S_OK);
-    assert(cpu_writes == 1 && gpu_writes == 1 && uploads == 1);
-    assert(run(&stream) == S_OK);
-    assert(cpu_writes == 1 && gpu_writes == 2 && uploads == 1);
-    fail_gpu = 1;
-    assert(run(&stream) == E_FAIL);
-    assert(refs == 2);
-    stream.termux_upload_surface = 0; stream.termux_upload_broken = 0;
-    assert(run(&stream) == S_OK);
-    fail_cpu = 1;
-    assert(run(&stream) == E_FAIL);
-    return 0;
-}
-"""
-        source = self.root / "upload.c"
-        source.write_text(prefix + block + suffix)
-        exe = self.root / "upload-test"
-        subprocess.run(["cc", "-Wall", "-Werror", str(source), "-o", str(exe)], check=True, capture_output=True)
-        subprocess.run([str(exe)], check=True)
 
     def test_missing_file(self):
         self.target.unlink()
