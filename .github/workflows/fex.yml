@@ -181,7 +181,6 @@ jobs:
         env:
           DISTRO: ${{ inputs.llvm_mingw_distro || 'bylaws' }}
           VER: ${{ inputs.llvm_mingw_version || 'latest' }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eux
 
@@ -194,15 +193,15 @@ jobs:
           TAG="${VER}"
 
           if [ "${TAG}" = "latest" ] || [ -z "${TAG}" ]; then
-            # 修复：未认证调用 GitHub API 会被限流（403 / 返回体里没有 tag_name），
-            # 旧写法会 KeyError 直接挂整条构建（run 37399591057）。
-            AUTH=()
-            if [ -n "${GITHUB_TOKEN:-}" ]; then
-              AUTH=(-H "Authorization: Bearer ${GITHUB_TOKEN}")
-            fi
-            TAG=""
+            # 从公开 Release 重定向解析标签，API 仅作为回退。
+            RELEASE_URL="$(curl -fsSL --retry 3 --max-time 60 -o /dev/null -w '%{url_effective}' "https://github.com/${REPO}/releases/latest" || true)"
+            case "${RELEASE_URL}" in
+              "https://github.com/${REPO}/releases/tag/"*) TAG="${RELEASE_URL##*/}" ;;
+              *) TAG="" ;;
+            esac
             for i in 1 2 3 4 5; do
-              TAG="$(curl -sSL --retry 3 --retry-all-errors --max-time 60 "${AUTH[@]}" \
+              [ -n "${TAG}" ] && break
+              TAG="$(curl -sSL --retry 3 --retry-all-errors --max-time 60 \
                        "https://api.github.com/repos/${REPO}/releases/latest" \
                      | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('tag_name') or '')" 2>/dev/null || true)"
               if [ -n "${TAG}" ]; then break; fi
@@ -210,7 +209,7 @@ jobs:
               sleep 5
             done
             if [ -z "${TAG}" ]; then
-              TAG="$(curl -sSL --retry 3 --retry-all-errors --max-time 60 "${AUTH[@]}" \
+              TAG="$(curl -sSL --retry 3 --retry-all-errors --max-time 60 \
                        "https://api.github.com/repos/${REPO}/releases?per_page=5" \
                      | python3 -c "import json,sys;d=json.load(sys.stdin);print(next((x.get('tag_name') or '' for x in d), ''))" 2>/dev/null || true)"
             fi
@@ -736,7 +735,7 @@ jobs:
           API="https://api.github.com/repos/${BOX64_REPO}"
           TAG="${BOX64_TAG}"
           if [ -z "${TAG}" ]; then
-            curl -sSL --retry 5 --retry-all-errors --max-time 60 -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" "${API}/releases?per_page=30" -o /tmp/box64-rel.json
+            curl -sSL --retry 5 --retry-all-errors --max-time 60 "${API}/releases?per_page=30" -o /tmp/box64-rel.json
             TAG=$(python3 -c 'import json;d=json.load(open("/tmp/box64-rel.json"));t=sorted(str(x.get("tag_name","")) for x in d if str(x.get("tag_name","")).startswith("box64-dev-"));print(t[-1] if t else "")')
           fi
           if [ -z "${TAG}" ]; then
@@ -744,7 +743,7 @@ jobs:
             exit 0
           fi
           echo "box64 开发版 tag = ${TAG}"
-          curl -sSL --retry 5 --retry-all-errors --max-time 60 -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" "${API}/releases/tags/${TAG}" -o /tmp/box64-tagx.json
+          curl -sSL --retry 5 --retry-all-errors --max-time 60 "${API}/releases/tags/${TAG}" -o /tmp/box64-tagx.json
           ASSET=$(python3 -c 'import json;d=json.load(open("/tmp/box64-tagx.json"));a=[str(x["name"]) for x in d.get("assets",[]) if str(x["name"]).endswith(".tar.gz")];print(a[0] if a else "")')
           test -n "${ASSET}" || { echo "FATAL: ${TAG} 没有 .tar.gz 资产"; exit 1; }
           echo "asset = ${ASSET}"

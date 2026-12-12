@@ -62,7 +62,6 @@ _ge_pin_of() {
     if command -v curl >/dev/null 2>&1; then
         sha="$(curl -sfL --max-time 20 \
             -H 'Accept: application/vnd.github+json' \
-            ${GITHUB_TOKEN:+-H "Authorization: Bearer ${GITHUB_TOKEN}"} \
             "https://api.github.com/repos/${GE_REPO}/contents/${name}" 2>/dev/null \
             | sed -n 's/.*"sha"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p' | head -n1)"
     fi
@@ -728,7 +727,6 @@ if [ "$_configure_ok" = "0" ]; then
   _parent="$(
     curl -sL -m 60 \
       -H "Accept: application/vnd.github+json" \
-      ${GHT:+-H "Authorization: token $GHT"} \
       "https://api.github.com/repos/ValveSoftware/wine/commits/${CONFIGURE_DELETED_BY}" \
     | python3 -c "import sys,json;d=json.load(sys.stdin);ps=d.get('parents') or [];print(ps[0]['sha'] if ps else '')"
   )"
@@ -736,7 +734,6 @@ if [ "$_configure_ok" = "0" ]; then
     for f in configure include/config.h.in; do
       mkdir -p "$(dirname "$f")"
       curl -sL -m 180 -f \
-        ${GHT:+-H "Authorization: token $GHT"} \
         "https://raw.githubusercontent.com/ValveSoftware/wine/${_parent}/${f}" \
         -o "$f" && [ -s "$f" ] && log "  兜底恢复 $f"
     done
