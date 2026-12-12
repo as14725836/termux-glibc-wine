@@ -347,10 +347,11 @@ new input, producing an asynchronous retry loop.
 MF_E_TRANSFORM_NEED_MORE_INPUT, reuses it on the next pull, and releases it when
 the stream events are discarded (including flush/teardown). The mechanism is
 based on the newer Wine session implementation. The capacity check uses buffer
-maximum lengths, since unused buffers can have zero current length. Source
-trees with an existing allocated_sample cache are left intact. Unsupported
-anchors fail before writing the source. All three workflows invoke it alongside
-the EVR sample allocation fix for their Wine/Proton build paths.
+maximum lengths, since unused buffers can have zero current length. If an existing
+`allocated_sample` cache uses current data length to test capacity, the injector
+replaces that check with the maximum-length helper; other existing caches are left
+intact. Unsupported anchors fail before writing the source. All three workflows
+invoke it alongside the EVR sample allocation fix for their Wine/Proton build paths.
 
 This targets the no-progress retry loop. It does not establish that the separate
 host pthread assertion is fixed, nor that 1080p/60 fps conversion is fast enough
