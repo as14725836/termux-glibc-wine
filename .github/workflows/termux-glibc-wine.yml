@@ -431,6 +431,7 @@ jobs:
             libxkbcommon-dev \
             locales \
             language-pack-zh-hans \
+            lld \
             ccache"
 
           sudo apt install -y $BASE_DEPS
@@ -551,6 +552,24 @@ jobs:
           max-size: 5G
           append-timestamp: true
           verbose: 1
+
+      - name: 缓存所有宿主和 PE 编译器
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Wine 按架构选择 PE 编译器，CROSSCC 无法覆盖所有调用。
+          CCACHE_BIN_DIR="${RUNNER_TEMP}/wine-ccache-bin"
+          mkdir -p "$CCACHE_BIN_DIR"
+          for compiler in gcc g++ i686-w64-mingw32-gcc i686-w64-mingw32-g++ x86_64-w64-mingw32-gcc x86_64-w64-mingw32-g++; do
+            command -v "$compiler"
+            ln -sf /usr/bin/ccache "$CCACHE_BIN_DIR/$compiler"
+          done
+          echo "$CCACHE_BIN_DIR" >> "$GITHUB_PATH"
+          export PATH="$CCACHE_BIN_DIR:$PATH"
+          for compiler in gcc g++ i686-w64-mingw32-gcc i686-w64-mingw32-g++ x86_64-w64-mingw32-gcc x86_64-w64-mingw32-g++; do
+            test "$(command -v "$compiler")" = "$CCACHE_BIN_DIR/$compiler"
+          done
+          ld.lld --version
 
       - name: 配置 ccache 并重置本次统计
         shell: bash
@@ -1303,10 +1322,11 @@ jobs:
             "${{ vars.ENABLE_ANTI_DETECT || 'true' }}" \
             "${{ vars.ENABLE_REGISTRY_STEALTH || 'false' }}" || true
           # 编译优化
-          export CC="ccache gcc"
-          export CXX="ccache g++"
-          export CROSSCC="ccache x86_64-w64-mingw32-gcc"
-          export CROSSCXX="ccache x86_64-w64-mingw32-g++"
+          export CCACHE_BASEDIR="$(realpath ..)"
+          export CC=gcc
+          export CXX=g++
+          export CROSSCC=x86_64-w64-mingw32-gcc
+          export CROSSCXX=x86_64-w64-mingw32-g++
           # GStreamer 编译依赖走所选 decoders 版本（Cflags=sysroot 头文件；Libs=apt x86_64 同 SONAME 桩）
           export GST_SYSROOT="${GST_SYSROOT:-/opt/gst-sysroot}"
           export PKG_CONFIG_PATH="${GST_SYSROOT}/pc-gst:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig"
@@ -1367,6 +1387,7 @@ jobs:
           export CROSSCXXFLAGS="$CROSSCFLAGS"
           # Linker
           export LDFLAGS="\
+          -fuse-ld=lld \
           -Wl,-O2 \
           -Wl,--as-needed \
           -Wl,--gc-sections \
@@ -1991,6 +2012,7 @@ jobs:
             libgettextpo-dev \
             locales \
             language-pack-zh-hans \
+            lld \
             ccache"
 
           sudo apt install -y $BASE_DEPS
@@ -2128,6 +2150,24 @@ jobs:
           max-size: 5G
           append-timestamp: true
           verbose: 1
+
+      - name: 缓存所有宿主和 PE 编译器
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Wine 按架构选择 PE 编译器，CROSSCC 无法覆盖所有调用。
+          CCACHE_BIN_DIR="${RUNNER_TEMP}/wine-ccache-bin"
+          mkdir -p "$CCACHE_BIN_DIR"
+          for compiler in gcc g++ i686-w64-mingw32-gcc i686-w64-mingw32-g++ x86_64-w64-mingw32-gcc x86_64-w64-mingw32-g++; do
+            command -v "$compiler"
+            ln -sf /usr/bin/ccache "$CCACHE_BIN_DIR/$compiler"
+          done
+          echo "$CCACHE_BIN_DIR" >> "$GITHUB_PATH"
+          export PATH="$CCACHE_BIN_DIR:$PATH"
+          for compiler in gcc g++ i686-w64-mingw32-gcc i686-w64-mingw32-g++ x86_64-w64-mingw32-gcc x86_64-w64-mingw32-g++; do
+            test "$(command -v "$compiler")" = "$CCACHE_BIN_DIR/$compiler"
+          done
+          ld.lld --version
 
       - name: 配置 ccache 并重置本次统计
         shell: bash
@@ -3589,11 +3629,13 @@ jobs:
 
           # Compiler optimization
 
-          export CC="ccache gcc"
-          export CXX="ccache g++"
+          export CCACHE_BASEDIR="$(realpath ..)"
 
-          export CROSSCC="ccache x86_64-w64-mingw32-gcc"
-          export CROSSCXX="ccache x86_64-w64-mingw32-g++"
+          export CC=gcc
+          export CXX=g++
+
+          export CROSSCC=x86_64-w64-mingw32-gcc
+          export CROSSCXX=x86_64-w64-mingw32-g++
 
           # GStreamer 编译依赖走所选 decoders 版本（Cflags=sysroot 头文件；Libs=apt x86_64 同 SONAME 桩）
           export GST_SYSROOT="${GST_SYSROOT:-/opt/gst-sysroot}"
@@ -3665,6 +3707,7 @@ jobs:
           # Linker
 
           export LDFLAGS="\
+          -fuse-ld=lld \
           -Wl,-O2 \
           -Wl,--as-needed \
           -Wl,--gc-sections \
