@@ -1408,11 +1408,15 @@ jobs:
               --fsync-status "$DWPROTON_FSYNC_STATUS" \
               --manifest "$RUNNER_TEMP/dwproton-final-source.sha256"
           fi
+          # Default WMP volume fix for every source selection; fail on unknown layouts.
+          python3 "$GITHUB_WORKSPACE/patches/apply_wmp_volume.py" "$PWD/.."
           ../configure --enable-win64 --enable-archs=i386,x86_64 --prefix=/tmp/wine-install-proton $WINE_FFMPEG_ARG $WINE_GSTREAMER_ARG --with-x --with-vulkan --with-alsa --with-pulse --with-freetype --with-fontconfig --with-gettext --with-sdl --enable-nls --disable-winemenubuilder --disable-win16 --disable-tests --without-ldap --without-capi --without-oss --without-cups --without-dbus --without-coreaudio --without-gphoto --without-osmesa --without-sane --without-pcap --without-pcsclite --without-udev --without-unwind --without-usb --without-v4l2 --without-wayland
           # Build
           echo "开始构建 Proton WOW64..."
+          python3 "$GITHUB_WORKSPACE/patches/apply_wmp_volume.py" "$PWD/.." --check
           python3 "$GITHUB_WORKSPACE/patches/verify_wmp_siglus.py" "$PWD/.."
           make -j"$(nproc)"
+          python3 "$GITHUB_WORKSPACE/patches/apply_wmp_volume.py" "$PWD/.." --check
           python3 "$GITHUB_WORKSPACE/patches/verify_wmp_siglus.py" "$PWD/.." --build "$PWD"
           make install
           # 修复 bin/ 下的 symlink：dwproton 用新式 loader（tools/wine/wine.c），
@@ -3865,6 +3869,8 @@ jobs:
           python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_wineboot_wow64_decouple.py" .. || echo "WARN: wineboot-wow64 decouple inject"
 
 
+          # Default WMP volume fix for every source selection; fail on unknown layouts.
+          python3 "$GITHUB_WORKSPACE/patches/apply_wmp_volume.py" "$PWD/.."
           ../configure \
             --enable-win64 \
             --enable-archs=i386,x86_64 \
@@ -3915,8 +3921,10 @@ jobs:
               && echo "OK: server 协议头已在 make 前重生成" \
               || echo "WARN: make_requests 失败，沿用现有头"
           fi
+          python3 "$GITHUB_WORKSPACE/patches/apply_wmp_volume.py" "$PWD/.." --check
           python3 "$GITHUB_WORKSPACE/patches/verify_wmp_siglus.py" "$PWD/.."
           make -j"$(nproc)"
+          python3 "$GITHUB_WORKSPACE/patches/apply_wmp_volume.py" "$PWD/.." --check
           python3 "$GITHUB_WORKSPACE/patches/verify_wmp_siglus.py" "$PWD/.." --build "$PWD"
 
           make install
