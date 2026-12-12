@@ -1786,6 +1786,8 @@ jobs:
 
       - name: Upload Proton artifacts
         uses: actions/upload-artifact@v4
+        # 手动构建通过下方 Release 交付；Artifact 配额不足不应阻断发布。
+        continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
 
         with:
           # 分支名可能含 '/'（如 dwproton/11.0-14），GitHub artifact 名禁止斜杠
@@ -1810,6 +1812,7 @@ jobs:
           github.event.inputs.build_type == 'proton'
 
         with:
+          fail_on_unmatched_files: true
           token: ${{ secrets.RELEASE_TOKEN }}
 
           tag_name: ${{ env.PROTON_RELEASE_TAG }}
@@ -4235,6 +4238,8 @@ jobs:
 
       - name: Upload Wine WoW64 artifacts
         uses: actions/upload-artifact@v4
+        # 手动构建通过下方 Release 交付；Artifact 配额不足不应阻断发布。
+        continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
 
         with:
 
@@ -4259,6 +4264,7 @@ jobs:
           github.event.inputs.build_type == 'wine-wow64'
 
         with:
+          fail_on_unmatched_files: true
           token: ${{ secrets.RELEASE_TOKEN }}
 
           tag_name: wine-${{ env.SAFE_WINE_BRANCH || github.event.inputs.wine_branch || 'staging' }}-${{ env.SAFE_WINE_VERSION || github.event.inputs.wine_version || 'latest' }}-wow64
