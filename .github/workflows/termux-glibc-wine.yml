@@ -116,6 +116,7 @@ on:
           - "fix/dotage-proton-xinput-capture"
           - "fix/dotage-proton-xinput-diagnostic"
           - "fix/dropduchy-proton-startup-diagnostic"
+          - "fix/dwarf-fortress-proton-allocation-retry"
           - "fix/enderal-proton-wma-decoder-fix"
           - "fix/fallout4-proton-input-enumeration-fix"
           - "fix/fm27-proton-seh-diagnostic"
