@@ -1,0 +1,163 @@
+--- a/dlls/mf/sar.c
++++ b/dlls/mf/sar.c
+@@ -2150,17 +2150,20 @@
+         release_pending_object(obj);
+     }
+
+-    if (list_empty(&renderer->queue))
+-    {
+-        if (!(renderer->flags & SAR_SAMPLE_REQUESTED))
+-        {
+-            IMFMediaEventQueue_QueueEventParamVar(renderer->stream_event_queue, MEStreamSinkRequestSample, &GUID_NULL, S_OK, NULL);
++    /* Refill the software queue while the audio client still has data to play.
++     * Waiting for an empty queue leaves only the device padding to cover the
++     * asynchronous sample request and decoding latency. */
++    if (renderer->clock_state == MFCLOCK_STATE_RUNNING &&
++            renderer->queued_frames < renderer->max_frames &&
++            !(renderer->flags & SAR_SAMPLE_REQUESTED))
++    {
++        if (SUCCEEDED(IMFMediaEventQueue_QueueEventParamVar(renderer->stream_event_queue,
++                MEStreamSinkRequestSample, &GUID_NULL, S_OK, NULL)))
+             renderer->flags |= SAR_SAMPLE_REQUESTED;
+-        }
+-
+-        if (renderer->flags & SAR_ADDING_SILENCE)
+-            audio_renderer_render_silence(renderer);
+-    }
++    }
++
++    if (list_empty(&renderer->queue) && (renderer->flags & SAR_ADDING_SILENCE))
++        audio_renderer_render_silence(renderer);
+
+     if (FAILED(hr = MFPutWaitingWorkItem(renderer->buffer_ready_event, 0, result, &renderer->buffer_ready_key)))
+         WARN("Failed to submit wait item, hr %#lx.\n", hr);
+--- a/dlls/mf/session.c
++++ b/dlls/mf/session.c
+@@ -215,6 +215,7 @@
+         struct
+         {
+             unsigned int requests;
++            BOOL waiting_for_allocator;
+             IMFVideoSampleAllocatorNotify notify_cb;
+             IMFVideoSampleAllocator *allocator;
+             IMFVideoSampleAllocatorCallback *allocator_cb;
+@@ -1115,6 +1116,7 @@
+     {
+         if (node->type == MF_TOPOLOGY_OUTPUT_NODE)
+         {
++            node->u.sink.waiting_for_allocator = FALSE;
+             if (node->u.sink.requests)
+             {
+                 node->u.sink.requests--; /* session_request_sample will increment this back */
+@@ -1132,7 +1134,10 @@
+     LIST_FOR_EACH_ENTRY(node, &session->presentation.nodes, struct topo_node, entry)
+     {
+         if (node->type == MF_TOPOLOGY_OUTPUT_NODE)
++        {
++            node->u.sink.waiting_for_allocator = FALSE;
+             IMFStreamSink_Flush(node->object.sink_stream);
++        }
+         else
+             session_flush_transform_node(node);
+     }
+@@ -3037,8 +3042,13 @@
+     {
+         if (!(up_node = session_get_topo_node_input(session, topo_node, 0, &output)))
+             WARN("Failed to node %p/%u input\n", topo_node, 0);
+-        else
++        else if (topo_node->u.sink.waiting_for_allocator)
++        {
++            /* ProcessOutput also returns the sample when it needs more input.
++             * Consume a real allocator stall only once, under the session lock. */
++            topo_node->u.sink.waiting_for_allocator = FALSE;
+             session_deliver_pending_samples(session, up_node);
++        }
+     }
+
+     LeaveCriticalSection(&session->cs);
+@@ -3584,6 +3594,7 @@
+     if (topo_node->type == MF_TOPOLOGY_OUTPUT_NODE && topo_node->u.sink.allocator)
+     {
+         hr = IMFVideoSampleAllocator_AllocateSample(topo_node->u.sink.allocator, sample);
++        topo_node->u.sink.waiting_for_allocator = hr == MF_E_SAMPLEALLOCATOR_EMPTY;
+     }
+     else
+     {
+@@ -4041,6 +4052,7 @@
+
+             if (SUCCEEDED(hr) && topo_node->u.sink.allocator)
+             {
++                topo_node->u.sink.waiting_for_allocator = FALSE;
+                 if (SUCCEEDED(hr = IMFVideoSampleAllocator_UninitializeSampleAllocator(topo_node->u.sink.allocator)))
+                     hr = IMFVideoSampleAllocator_InitializeSampleAllocator(topo_node->u.sink.allocator, 4, media_type);
+             }
+--- a/dlls/mf/evr.c
++++ b/dlls/mf/evr.c
+@@ -64,6 +64,7 @@
+     LONG refcount;
+     unsigned int id;
+     unsigned int flags;
++    unsigned int late_skips;
+     struct video_renderer *parent;
+     IMFMediaEventQueue *event_queue;
+     IMFVideoSampleAllocator *allocator;
+@@ -389,6 +390,30 @@
+     return S_OK;
+ }
+
++/* Catch up before the synchronous mixer performs CPU conversion and upload.
++ * Bound consecutive skips so a clock discontinuity cannot blank the stream. */
++static BOOL video_stream_skip_late_sample(struct video_stream *stream, IMFSample *sample, LONGLONG timestamp)
++{
++    LONGLONG now, duration;
++
++    if (!stream->id && stream->parent->stream_count == 1 && (stream->flags & EVR_STREAM_STARTED)
++            && !(stream->flags & EVR_STREAM_PREROLLING) && stream->parent->state == EVR_STATE_RUNNING
++            && stream->late_skips < 4 && timestamp >= 0
++            && SUCCEEDED(IMFSample_GetSampleDuration(sample, &duration)) && duration > 0
++            && duration <= MFCLOCK_FREQUENCY_HNS / 10
++            && SUCCEEDED(IMFPresentationClock_GetTime(stream->parent->clock, &now))
++            && now > timestamp && now - timestamp > max(2 * duration, MFCLOCK_FREQUENCY_HNS / 20)
++            && SUCCEEDED(IMFMediaEventQueue_QueueEventParamVar(stream->event_queue,
++                    MEStreamSinkRequestSample, &GUID_NULL, S_OK, NULL)))
++    {
++        if (!stream->late_skips) TRACE("Skipping late EVR sample at %s.\n", debugstr_time(timestamp));
++        ++stream->late_skips;
++        return TRUE;
++    }
++    stream->late_skips = 0;
++    return FALSE;
++}
++
+ static HRESULT WINAPI video_stream_sink_ProcessSample(IMFStreamSink *iface, IMFSample *sample)
+ {
+     struct video_stream *stream = impl_from_IMFStreamSink(iface);
+@@ -409,6 +434,12 @@
+     }
+     else if (stream->parent->state == EVR_STATE_RUNNING || stream->flags & EVR_STREAM_PREROLLING)
+     {
++        if (video_stream_skip_late_sample(stream, sample, timestamp))
++        {
++            LeaveCriticalSection(&stream->cs);
++            return S_OK;
++        }
++
+         if (!(stream->flags & EVR_STREAM_STARTED))
+         {
+             IMFTransform_ProcessMessage(stream->parent->mixer, MFT_MESSAGE_NOTIFY_START_OF_STREAM, stream->id);
+@@ -443,6 +474,7 @@
+         return;
+
+     IMFTransform_ProcessMessage(stream->parent->mixer, MFT_MESSAGE_NOTIFY_END_OF_STREAM, stream->id);
++    stream->late_skips = 0;
+     stream->flags &= ~EVR_STREAM_STARTED;
+ }
+
+@@ -476,6 +508,7 @@
+     TRACE("%p.\n", iface);
+
+     EnterCriticalSection(&stream->cs);
++    stream->late_skips = 0;
+     if (!stream->parent)
+         hr = MF_E_STREAMSINK_REMOVED;
+     else if (SUCCEEDED(hr = IMFTransform_ProcessMessage(stream->parent->mixer, MFT_MESSAGE_COMMAND_FLUSH, 0)))
