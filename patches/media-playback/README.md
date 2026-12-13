@@ -29,7 +29,7 @@ Compatibility adaptations:
   The probe never decodes or maps an output surface.
 
 The repository's Wine 10 minimum remains enforced. Some dispatch choices are
-legacy aliases whose VERSION is below 10 (Pipetto oldstable/stable, DWProton
+legacy aliases whose VERSION is below 10 (Pipetto oldstable/stable and arm64ec/arm64ec-esync, DWProton
 wine base, Valve dxvk-vrclient/makefile-buildsystem); the existing version guard
 rejects them before patching or compilation.
 

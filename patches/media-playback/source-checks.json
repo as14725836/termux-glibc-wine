@@ -1297,5 +1297,42 @@
       "ok": false,
       "error": "source below Wine 10: rejected by existing version guard"
     }
+  ],
+  "below_wine_10": [
+    {
+      "repo": "Pipetto-crypto/wine",
+      "branch": "arm64ec",
+      "version": "Wine version 9.20"
+    },
+    {
+      "repo": "Pipetto-crypto/wine",
+      "branch": "arm64ec-esync",
+      "version": "Wine version 9.20"
+    },
+    {
+      "repo": "Pipetto-crypto/wine",
+      "branch": "oldstable",
+      "version": "Wine version 8.0.2"
+    },
+    {
+      "repo": "Pipetto-crypto/wine",
+      "branch": "stable",
+      "version": "Wine version 9.0"
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "base",
+      "version": "Wine version 9.0"
+    },
+    {
+      "repo": "ValveSoftware/Proton",
+      "branch": "dxvk-vrclient",
+      "version": "Wine version 3.5"
+    },
+    {
+      "repo": "ValveSoftware/Proton",
+      "branch": "makefile-buildsystem",
+      "version": "Wine version 3.7"
+    }
   ]
 }

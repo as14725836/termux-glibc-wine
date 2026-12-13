@@ -62,6 +62,21 @@ def apply(root):
         c, f = h['commit'], h['file']
         text = texts[f]
         old, new = h['before'], h['after']
+        # The pending-sample switch is identical on synchronous-only trees.
+        # Resolve this before the generic full-context match can add .async.
+        if c == '977ee5d' and not re.search(r'\bBOOL\s+async\s*;', text):
+            pending = 'switch (topo_node->type)' in old
+            name = 'session_deliver_pending_samples' if pending else 'session_deliver_sample_to_node'
+            def sync_demand(body):
+                pull = 'transform_node_pull_samples(session, topo_node);'
+                guarded = 'if (topo_node->u.transform.async) ' + pull
+                marker = '/* Output is pulled by downstream demand in the delivery loop. */'
+                if marker in body and pull not in body:
+                    return body
+                return replace(body, guarded if re.search(pattern(guarded), body) else pull, marker)
+            texts[f] = update_function(text, name, sync_demand)
+            reports.append((c, f, 'already' if texts[f] == text else 'applied'))
+            continue
         if re.search(pattern(new), text):
             reports.append((c, f, 'already'))
             continue
@@ -163,6 +178,9 @@ def apply(root):
             text = replace(text, old, new)
         texts[f] = text
         reports.append((c, f, 'applied' if text != original[f] else 'already'))
+    session = texts['dlls/mf/session.c']
+    if 'u.transform.async' in session and not re.search(r'\bBOOL\s+async\s*;', session):
+        raise ValueError('Transform async access without a field declaration')
     for f, text in texts.items():
         if text != original[f]:
             (root / f).write_text(text)
