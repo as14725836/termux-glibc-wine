@@ -2935,6 +2935,28 @@ jobs:
           }
           python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" "$SRC"
           python3 "$GITHUB_WORKSPACE/patches/apply_dwproton_timer_decoder.py" "$SRC"
+      - name: 加宽 winepulse 设备缓冲（Android 调度抖动下的音频欠载防护）
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="${WINE_SOURCE_TREE:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录" >&2; exit 1; }
+          _out="$(python3 "$GITHUB_WORKSPACE/patches/inject_winepulse_latency.py" "$SRC")" || {
+            printf '%s\n' "$_out"; exit 1;
+          }
+          printf '%s\n' "$_out"
+          _res="$(printf '%s\n' "$_out" | tail -n 1)"
+          case "$_res" in
+            injected) echo "OK: winepulse 设备缓冲已加宽 (wine: ${WINE_BRANCH:-n/a})" ;;
+            already)  echo "OK(already): winepulse 设备缓冲已加宽 (wine: ${WINE_BRANCH:-n/a})" ;;
+            not-applicable)
+              echo "::warning::当前 Wine 源码没有可识别的 winepulse 缓冲布局，已跳过（未改动任何文件）"
+              ;;
+            *) echo "ERROR: winepulse 缓冲注入失败: $_res" >&2; exit 1 ;;
+          esac
       - name: 应用 winegstreamer 动态视频尺寸修复（9c3f05c，所有构建分支）
         shell: bash
         run: |
