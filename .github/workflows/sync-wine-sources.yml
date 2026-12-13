@@ -1,7 +1,6 @@
 name: Sync Wine source branches
 on:
-  schedule:
-    - cron: '47 */6 * * *'
+  # 仅手动触发：取消定时同步，避免自动提交并间接引发其他构建。
   workflow_dispatch:
 permissions:
   contents: write

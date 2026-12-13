@@ -22,14 +22,9 @@ name: Build FEX for Termux glibc
 # ============================================================
 
 on:
-  push:
-    paths:
-      - '.github/workflows/fex.yml'
-      - '.github/workflows/fex.yaml'
-      # 候选点改动也要能触发（以前只改 pin 文件不会触发，容易误以为“没反应”）
-      - 'patches/fex/fex-pin.txt'
-      - 'patches/fex/**'
-
+  # 仅手动触发：不再响应 push（包括标签推送）。
+  # 原因：主工作流用 RELEASE_TOKEN 发布 release 时会顺带创建标签，
+  # 而标签 push 不受 paths 过滤限制，会直接把本流程拉起来。
   workflow_dispatch:
     inputs:
       use_official_fex:
