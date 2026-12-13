@@ -1,0 +1,66 @@
+From 68ff9ef307524d48861e388567d746ef5a699e73 Mon Sep 17 00:00:00 2001
+From: as14725836 <as14725836@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 21:01:52 +0000
+Subject: [PATCH] mf: Reuse transform output samples based on buffer capacity.
+
+Video samples can report zero total data length while retaining a full output buffer. Checking that length rejects samples cached after NEED_MORE_INPUT and repeatedly releases allocator samples, scheduling more allocator-ready callbacks. Check buffer maximum lengths instead, retaining size validation after output format changes.
+---
+ dlls/mf/session.c | 31 +++++++++++++++++++++++++++++--
+ 1 file changed, 29 insertions(+), 2 deletions(-)
+
+diff --git a/dlls/mf/session.c b/dlls/mf/session.c
+index 5928c34..cfac976 100644
+--- a/dlls/mf/session.c
++++ b/dlls/mf/session.c
+@@ -3573,11 +3573,37 @@ static void session_set_sink_stream_state(struct media_session *session, IMFStre
+     }
+ }
+ 
++static BOOL sample_has_buffer_capacity(IMFSample *sample, DWORD required_size)
++{
++    DWORD count, i, length;
++    IMFMediaBuffer *buffer;
++
++    if (FAILED(IMFSample_GetBufferCount(sample, &count)))
++        return FALSE;
++
++    for (i = 0; i < count; ++i)
++    {
++        HRESULT hr;
++
++        if (FAILED(IMFSample_GetBufferByIndex(sample, i, &buffer)))
++            return FALSE;
++        hr = IMFMediaBuffer_GetMaxLength(buffer, &length);
++        IMFMediaBuffer_Release(buffer);
++        if (FAILED(hr))
++            return FALSE;
++        if (length >= required_size)
++            return TRUE;
++        required_size -= length;
++    }
++
++    return !required_size;
++}
++
+ static HRESULT transform_get_external_output_sample(const struct media_session *session, struct topo_node *transform,
+         DWORD output, const MFT_OUTPUT_STREAM_INFO *stream_info, IMFSample **sample)
+ {
+     struct transform_stream *stream = &transform->u.transform.outputs[output];
+-    DWORD buffer_size, sample_size, input;
++    DWORD buffer_size, input;
+     IMFMediaBuffer *buffer = NULL;
+     struct topo_node *topo_node;
+     HRESULT hr;
+@@ -3586,7 +3612,8 @@ static HRESULT transform_get_external_output_sample(const struct media_session *
+     if ((*sample = stream->allocated_sample))
+     {
+         stream->allocated_sample = NULL;
+-        if (SUCCEEDED(IMFSample_GetTotalLength(*sample, &sample_size)) && sample_size >= buffer_size)
++        /* A sample saved after NEED_MORE_INPUT can have no current data yet. */
++        if (sample_has_buffer_capacity(*sample, buffer_size))
+             return S_OK;
+         IMFSample_Release(*sample);
+         *sample = NULL;
+-- 
+2.43.0
+

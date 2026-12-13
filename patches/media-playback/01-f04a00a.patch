@@ -1,0 +1,33 @@
+From f04a00a03ee1afda0dfaafe03b88b1bf6d2b4bf5 Mon Sep 17 00:00:00 2001
+From: as14725836 <as14725836@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 13:17:17 +0000
+Subject: [PATCH] mf: Deliver output format changes before reallocating
+ samples.
+
+---
+ dlls/mf/session.c | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/dlls/mf/session.c b/dlls/mf/session.c
+index 6ac05c0..637f756 100644
+--- a/dlls/mf/session.c
++++ b/dlls/mf/session.c
+@@ -3893,10 +3893,12 @@ static HRESULT transform_node_pull_samples(const struct media_session *session,
+             release_output_samples(node, buffers);
+ 
+             memset(buffers, 0, node->u.transform.output_count * sizeof(*buffers));
+-            if (FAILED(hr = allocate_output_samples(session, node, buffers)))
+-                goto done;
++            for (i = 0; i < node->u.transform.output_count; ++i)
++                buffers[i].dwStatus = MFT_OUTPUT_DATA_BUFFER_NO_SAMPLE;
+ 
+-            hr = IMFTransform_ProcessOutput(node->object.transform, 0, node->u.transform.output_count, buffers, &status);
++            /* Deliver the queued format changes before allocating another output sample.
++             * The downstream sink may need to recreate its video sample allocator. */
++            break;
+         }
+     }
+     while (hr == S_OK && transform_node_markin_need_more_input(session, node, buffers));
+-- 
+2.43.0
+

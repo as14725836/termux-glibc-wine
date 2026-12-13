@@ -1,0 +1,48 @@
+From 911cd90f79ca22c1832ff5d0549b2e5929e5a34a Mon Sep 17 00:00:00 2001
+From: as14725836 <as14725836@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 23:40:25 +0000
+Subject: [PATCH] mf: Keep topology nodes alive for queued allocator
+ notifications.
+
+Queue the refcounted topology node instead of its embedded allocator notification interface. Resolve the current presentation node under the session lock and ignore removed or replaced nodes, avoiding a use-after-free during presentation cleanup.
+---
+ dlls/mf/session.c | 11 +++++++----
+ 1 file changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/dlls/mf/session.c b/dlls/mf/session.c
+index cfac976..7a6b68b 100644
+--- a/dlls/mf/session.c
++++ b/dlls/mf/session.c
+@@ -1968,7 +1968,8 @@ static HRESULT session_request_sample_from_node(struct media_session *session, s
+ static HRESULT WINAPI node_sample_allocator_cb_NotifyRelease(IMFVideoSampleAllocatorNotify *iface)
+ {
+     struct topo_node *topo_node = impl_node_from_IMFVideoSampleAllocatorNotify(iface);
+-    MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_STANDARD, &topo_node->session->sa_ready_callback, (IUnknown *)iface);
++    MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_STANDARD, &topo_node->session->sa_ready_callback,
++            (IUnknown *)topo_node->node);
+     return S_OK;
+ }
+ 
+@@ -3033,14 +3034,16 @@ static HRESULT WINAPI session_sa_ready_callback_GetParameters(IMFAsyncCallback *
+ 
+ static HRESULT WINAPI session_sa_ready_callback_Invoke(IMFAsyncCallback *iface, IMFAsyncResult *result)
+ {
+-    IMFVideoSampleAllocatorNotify *notify = (IMFVideoSampleAllocatorNotify *)IMFAsyncResult_GetStateNoAddRef(result);
+-    struct topo_node *topo_node = impl_node_from_IMFVideoSampleAllocatorNotify(notify), *up_node;
++    IMFTopologyNode *node = (IMFTopologyNode *)IMFAsyncResult_GetStateNoAddRef(result);
+     struct media_session *session = impl_from_sa_ready_callback_IMFAsyncCallback(iface);
++    struct topo_node *topo_node, *up_node;
+     DWORD output;
+ 
+     EnterCriticalSection(&session->cs);
+ 
+-    if (topo_node->u.sink.requests)
++    /* The presentation may have been cleared while this notification was queued. */
++    if ((topo_node = session_get_topo_node(session, node)) && topo_node->node == node
++            && topo_node->type == MF_TOPOLOGY_OUTPUT_NODE && topo_node->u.sink.requests)
+     {
+         if (!(up_node = session_get_topo_node_input(session, topo_node, 0, &output)))
+             WARN("Failed to node %p/%u input\n", topo_node, 0);
+-- 
+2.43.0
+

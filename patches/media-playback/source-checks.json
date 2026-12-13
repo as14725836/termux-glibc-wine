@@ -1,0 +1,1301 @@
+{
+  "note": "Content adaptation and repeat application only; not compilation. Source files retrieved from dispatch branches or pinned Wine gitlinks.",
+  "results": [
+    {
+      "repo": "WinNative-Emu/proton-wine",
+      "branch": "experimental_11.0",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "WinNative-Emu/proton-wine",
+      "branch": "proton_11.0",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "WinNative-Emu/proton-wine",
+      "branch": "experimental_10.0",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "WinNative-Emu/proton-wine",
+      "branch": "proton_10.0",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "WinNative-Emu/proton-wine",
+      "branch": "proton_10.0-rc",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "WinNative-Emu/proton-wine",
+      "branch": "bleeding-edge",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "WinNative-Emu/proton-wine",
+      "branch": "ea-fixes",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "WinNative-Emu/proton-wine",
+      "branch": "proton9-drive-controller-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "WinNative-Emu/proton-wine",
+      "branch": "wayland-x11-combined",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "Pipetto-crypto/wine",
+      "branch": "arm64ec",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "Pipetto-crypto/wine",
+      "branch": "arm64ec-esync",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "Pipetto-crypto/wine",
+      "branch": "master",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "Pipetto-crypto/wine",
+      "branch": "oldstable",
+      "ok": false,
+      "error": "source below Wine 10: rejected by existing version guard"
+    },
+    {
+      "repo": "Pipetto-crypto/wine",
+      "branch": "stable",
+      "ok": false,
+      "error": "source below Wine 10: rejected by existing version guard"
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_11.0-3",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "dev/proton_11.0-2-android",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_11.0-2",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_11.0",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_11.0_add_steam",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_11.0_add_steam_callback_diag",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "experimental_10.0",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_10.0",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_10.0-ntdll-patches",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_10.0-rc",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_10.0_add_steam",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_10.0_add_steam_2",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_10.0_add_steam_3",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_10.0_add_steam_clean",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_10.0_fix_ntdll",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "proton_10.0_mprotect",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "arm64ec-direct-syscall-stack",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "arm64ec-ec-bitmap-range",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "arm64ec-emulator-notifications",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "arm64ec-syscall-writes-no-notify-test",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "arm64ec-syscall-writes-to-emulated-code",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "bleeding-edge",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "ci/pr-version-names",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "claude/charming-hawking-2a4244",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "codex/rdr2-network-service-in-process",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "cpsr-reserved-bits",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "doom-idle-spin-and-socket-poll",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "dxvk2-shared-texture-metadata",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "experiment-x64-combined",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "experiment-x64-windows-side-gcc",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/alice-proton-xinput-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/android-launcher-window-glitches",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/android_shm_utils",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/arm64ec-cooperative-suspend",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/arm64ec-emulator-notifications-gated",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/barony-proton-gl-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/barony-proton-gl-diagnostic-2",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/battlechasers-proton-xinput-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/battlefield2-proton-mouse-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/bg3-proton-av-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/bo3-proton-unwind-loop-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/builtin-dll-fixed-base",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/carrion-proton-exit-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/carrion-proton-exit-diagnostic-2",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/carrion-proton-native-fault-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/cars3-proton-immediate-context",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/castle-crashers-proton-pad-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/ddo-proton-registry-flush-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/dead-island-proton-input-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/dead-island-proton-instance-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/deadly-premonition-proton-wma-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/diablo-proton-gamma-glsl140",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/diablo-proton-property-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/dotage-proton-xinput-capture",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/dotage-proton-xinput-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/dropduchy-proton-startup-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/dwarf-fortress-proton-allocation-retry",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/enderal-proton-wma-decoder-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/fallout4-proton-input-enumeration-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/fm27-proton-seh-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/halo-mcc-proton-rumble-lock-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/heartopia-proton-dns-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/hogwarts-proton-mapping-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/intravenous3-proton-wmic-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/kenshi-proton-directory-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/kenshi-proton-directory-diagnostic-2",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/lis-remastered-proton-startup-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/midnight-suns-proton-seh-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/mokoko-x-proton-portrait-video",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/moonsweepers-proton-uia-disconnect-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/nightwatch-proton-icu-fallback",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/nightwatch-proton-icu-fix-2",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/nms-proton-memory-diag-4",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/oversized-reserve-39bit-va",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/p5r-proton-pipeline-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/plague-tale-proton-cbc-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/plague-tale-proton-cbc-fix-2",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/poe2-proton-unix-fault-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/portal-proton-stick-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/probably-stolen-proton-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/pukey-proton-nv12-upload-probe",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/reblade-proton-h264-copy",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/relocate-high-fixed-allocs",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/rival-megagun-proton-xaudio-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/rsaenh",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/sacred-proton-cs-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/sacred-proton-map-fix-2",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/sacred-proton-present-diagnostic-3",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/sacred-proton-swap-diagnostic-4",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/sacred-proton-swap-diagnostic-4b",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/sacred-proton-swap-diagnostic-4c",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/sacred-reborn-proton-map-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/sacred-reborn-proton-stream-fix-2",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/sophie-proton-wma-decoder-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/spiderman-proton-capture-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/tale-immortal-proton-driver-arch-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/tron-proton-lock-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/tron-proton-lock-transition-diagnostic",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/tron-proton-packed-lock-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/trust-your-gut-proton-h264-copy",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/vampire-therapist-proton-media-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/vaultbreakers-proton-uia-fix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/virtual-map-count",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "fix/winex11-drop-no-error-attrib",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "getnativesysteminfo-x64-on-arm64",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "hide-wine-exports",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "hybrid-dll-without-x64-builtin",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "llvm-mingw-20260908",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "merge-proton-wine-11-0-2e",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "ntsync-limit-wakes",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "package-build-commit",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "recycle-unnamed-semaphores",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "refactor/build-scripts",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "revert-91-cpsr-patch-disabled",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "throttle-short-yield-spins",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "update/build-with-sdk35-16kb",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "userspace-ntsync-wait-any-duplicates",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "wineserver-thread-placement",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "winex11-enable-xcomposite",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "winex11-gl-client-window-attach",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "x64-linux-wine-library-set",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "x64-linux-wine-userspace-ntsync",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "x64-view-window-not-reserved",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "x64-wine-clients-in-arm64ec-prefix",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "GameNative/proton-wine",
+      "branch": "x64-wine-userspace-ntsync",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-18",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-17",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-16",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-15",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-14",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-13",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-12",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-11",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-10",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-9",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-7",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-6",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-5",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-4",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-3",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-2",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/11.0-1",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "_dw",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "base",
+      "ok": false,
+      "error": "source below Wine 10: rejected by existing version guard"
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "dwproton/dev",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/wine-dwproton",
+      "branch": "upstream",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-18",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-17",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-16",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-15",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-14",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-13",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-12",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-11",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-10",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-9",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-7",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-6",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-5",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-4",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-3",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-2",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/11.0-1",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-26",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-25",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-24",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-23",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-22",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-21",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-20",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-19",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-18",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-17",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-16",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-15",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-14",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-13",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-12",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-11",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-10",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-9",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-8",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-7",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-6",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-5",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "dwproton/10.0-4",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "_cachy",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "_dw",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "_dw-fixups",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "_valve",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "main",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "upstream",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "dawn.wine/dawn-winery/dwproton",
+      "branch": "wip",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "ValveSoftware/Proton",
+      "branch": "experimental_11.0",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "ValveSoftware/Proton",
+      "branch": "proton_11.0",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "ValveSoftware/Proton",
+      "branch": "proton_11.0-rc",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "ValveSoftware/Proton",
+      "branch": "experimental_10.0",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "ValveSoftware/Proton",
+      "branch": "proton_10.0",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "ValveSoftware/Proton",
+      "branch": "proton_10.0-rc",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "ValveSoftware/Proton",
+      "branch": "bleeding-edge",
+      "ok": true,
+      "error": ""
+    },
+    {
+      "repo": "ValveSoftware/Proton",
+      "branch": "dxvk-vrclient",
+      "ok": false,
+      "error": "source below Wine 10: rejected by existing version guard"
+    },
+    {
+      "repo": "ValveSoftware/Proton",
+      "branch": "makefile-buildsystem",
+      "ok": false,
+      "error": "source below Wine 10: rejected by existing version guard"
+    }
+  ]
+}

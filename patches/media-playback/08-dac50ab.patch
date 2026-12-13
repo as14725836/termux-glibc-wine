@@ -1,0 +1,70 @@
+From dac50ab4fa64a3e0bbe2c3bab3cdd820dd6d6319 Mon Sep 17 00:00:00 2001
+From: as14725836 <as14725836@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 02:41:11 +0000
+Subject: [PATCH] winegstreamer: Skip mapping video output surfaces on empty
+ reads.
+
+Probe pending input, stepper events, queued output and drain state before
+wrapping a video output sample. A definitely empty read returns
+NEED_MORE_INPUT without locking a recycled D3D surface. The probe does
+not advance the pipeline or change the Unix call layout.
+---
+ dlls/winegstreamer/gst_private.h  |  1 +
+ dlls/winegstreamer/wg_sample.c    |  6 ++++++
+ dlls/winegstreamer/wg_transform.c | 11 +++++++++++
+ 3 files changed, 18 insertions(+)
+
+diff --git a/dlls/winegstreamer/gst_private.h b/dlls/winegstreamer/gst_private.h
+index 9b357d0..0900868 100644
+--- a/dlls/winegstreamer/gst_private.h
++++ b/dlls/winegstreamer/gst_private.h
+@@ -173,6 +173,7 @@ HRESULT wg_transform_read_dmo(wg_transform_t transform, DMO_OUTPUT_DATA_BUFFER *
+  * to be queued and zero-copy support, use the helpers below instead.
+  */
+ HRESULT wg_transform_push_data(wg_transform_t transform, struct wg_sample *sample);
++/* A NULL sample probes for pending work without decoding or allocating output. */
+ HRESULT wg_transform_read_data(wg_transform_t transform, struct wg_sample *sample);
+ 
+ HRESULT gstreamer_byte_stream_handler_create(REFIID riid, void **obj);
+diff --git a/dlls/winegstreamer/wg_sample.c b/dlls/winegstreamer/wg_sample.c
+index 5865df6..f425b7e 100644
+--- a/dlls/winegstreamer/wg_sample.c
++++ b/dlls/winegstreamer/wg_sample.c
+@@ -383,6 +383,12 @@ HRESULT wg_transform_read_mf(wg_transform_t transform, IMFSample *sample,
+ 
+     TRACE_(mfplat)("transform %#I64x, sample %p, flags %p.\n", transform, sample, flags);
+ 
++    /* Empty video reads must not map a recycled GPU surface just to discover
++     * that the transform needs more input. Keep the real read responsible for
++     * decoding and allocation once any input, output, or drain work is pending. */
++    if (mf_sample_size && FAILED(hr = wg_transform_read_data(transform, NULL)))
++        return hr;
++
+     if (FAILED(hr = wg_sample_create_mf(sample, &wg_sample)))
+         return hr;
+ 
+diff --git a/dlls/winegstreamer/wg_transform.c b/dlls/winegstreamer/wg_transform.c
+index 4d9f96d..db091be 100644
+--- a/dlls/winegstreamer/wg_transform.c
++++ b/dlls/winegstreamer/wg_transform.c
+@@ -1513,6 +1513,17 @@ NTSTATUS wg_transform_read_data(void *args)
+     bool discard_data;
+     NTSTATUS status;
+ 
++    /* A NULL sample only checks whether a read can make progress. Do not step
++     * the pipeline here: it may allocate from the caller's output sample. */
++    if (!sample)
++    {
++        params->result = transform->output_sample || gst_atomic_queue_length(transform->output_queue)
++                || gst_atomic_queue_length(transform->input_queue) || transform->draining
++                || (transform->stepper && gst_atomic_queue_length(transform->stepper->fifo))
++                ? S_OK : MF_E_TRANSFORM_NEED_MORE_INPUT;
++        return STATUS_SUCCESS;
++    }
++
+     if (sample->stride != transform->attrs.output_plane_stride)
+     {
+         GST_INFO("Reconfiguring to stride %u", sample->stride);
+-- 
+2.43.0
+

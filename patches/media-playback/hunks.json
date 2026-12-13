@@ -1,0 +1,176 @@
+[
+  {
+    "commit": "f04a00a",
+    "file": "dlls/mf/session.c",
+    "before": "            release_output_samples(node, buffers);\n\n            memset(buffers, 0, node->u.transform.output_count * sizeof(*buffers));\n            if (FAILED(hr = allocate_output_samples(session, node, buffers)))\n                goto done;\n\n            hr = IMFTransform_ProcessOutput(node->object.transform, 0, node->u.transform.output_count, buffers, &status);\n        }\n    }\n    while (hr == S_OK && transform_node_markin_need_more_input(session, node, buffers));",
+    "after": "            release_output_samples(node, buffers);\n\n            memset(buffers, 0, node->u.transform.output_count * sizeof(*buffers));\n            for (i = 0; i < node->u.transform.output_count; ++i)\n                buffers[i].dwStatus = MFT_OUTPUT_DATA_BUFFER_NO_SAMPLE;\n\n            /* Deliver the queued format changes before allocating another output sample.\n             * The downstream sink may need to recreate its video sample allocator. */\n            break;\n        }\n    }\n    while (hr == S_OK && transform_node_markin_need_more_input(session, node, buffers));"
+  },
+  {
+    "commit": "27dea18",
+    "file": "dlls/mf/session.c",
+    "before": "    IMFMediaEvent_Release(event);\n}\n\nstatic HRESULT transform_stream_push_sample(struct transform_stream *stream, IMFSample *sample)\n{\n    PROPVARIANT value = {.vt = VT_UNKNOWN, .punkVal = (IUnknown *)sample};\n    struct event_entry *entry;",
+    "after": "    IMFMediaEvent_Release(event);\n}\n\nstatic HRESULT transform_stream_queue_sample(struct transform_stream *stream, IMFSample *sample, BOOL prepend)\n{\n    PROPVARIANT value = {.vt = VT_UNKNOWN, .punkVal = (IUnknown *)sample};\n    struct event_entry *entry;"
+  },
+  {
+    "commit": "27dea18",
+    "file": "dlls/mf/session.c",
+    "before": "        return hr;\n    }\n\n    list_add_tail(&stream->samples, &entry->entry);\n    return S_OK;\n}\n\nstatic HRESULT transform_stream_push_format_change(struct transform_stream *stream, IMFMediaType *media_type)\n{\n    PROPVARIANT value = {.vt = VT_UNKNOWN, .punkVal = (IUnknown *)media_type};",
+    "after": "        return hr;\n    }\n\n    if (prepend)\n        list_add_head(&stream->samples, &entry->entry);\n    else\n        list_add_tail(&stream->samples, &entry->entry);\n    return S_OK;\n}\n\nstatic HRESULT transform_stream_push_sample(struct transform_stream *stream, IMFSample *sample)\n{\n    return transform_stream_queue_sample(stream, sample, FALSE);\n}\n\nstatic HRESULT transform_stream_push_format_change(struct transform_stream *stream, IMFMediaType *media_type)\n{\n    PROPVARIANT value = {.vt = VT_UNKNOWN, .punkVal = (IUnknown *)media_type};"
+  },
+  {
+    "commit": "27dea18",
+    "file": "dlls/mf/session.c",
+    "before": "}\n\nstatic HRESULT transform_node_push_sample(const struct media_session *session, struct topo_node *topo_node,\n        UINT input, IMFSample *sample)\n{\n    struct transform_stream *stream = &topo_node->u.transform.inputs[input];\n    UINT id = transform_node_get_stream_id(topo_node, FALSE, input);\n    IMFTransform *transform = topo_node->object.transform;\n    HRESULT hr;\n\n    if (sample)\n    {\n        hr = IMFTransform_ProcessInput(transform, id, sample, 0);\n        if (hr == MF_E_NOTACCEPTING)\n            hr = transform_stream_push_sample(stream, sample);\n    }\n    else\n    {",
+    "after": "}\n\nstatic HRESULT transform_node_push_sample(const struct media_session *session, struct topo_node *topo_node,\n        UINT input, IMFSample *sample, BOOL queued)\n{\n    struct transform_stream *stream = &topo_node->u.transform.inputs[input];\n    UINT id = transform_node_get_stream_id(topo_node, FALSE, input);\n    IMFTransform *transform = topo_node->object.transform;\n    HRESULT hr;\n\n    /* New input, including end of stream, must not bypass queued events. */\n    if (!queued && !list_empty(&stream->samples))\n        return transform_stream_push_sample(stream, sample);\n\n    if (sample)\n    {\n        hr = IMFTransform_ProcessInput(transform, id, sample, 0);\n        if (hr == MF_E_NOTACCEPTING)\n            hr = transform_stream_queue_sample(stream, sample, queued);\n    }\n    else\n    {"
+  },
+  {
+    "commit": "27dea18",
+    "file": "dlls/mf/session.c",
+    "before": "}\n\nstatic void session_deliver_sample_to_node(struct media_session *session, struct topo_node *topo_node, unsigned int input,\n        IMFSample *sample);\nstatic void transform_node_deliver_samples(struct media_session *session, struct topo_node *topo_node);\n\nstatic HRESULT transform_node_handle_format_change(struct media_session *session, struct topo_node *topo_node,",
+    "after": "}\n\nstatic void session_deliver_sample_to_node(struct media_session *session, struct topo_node *topo_node, unsigned int input,\n        IMFSample *sample, BOOL queued);\nstatic void transform_node_deliver_samples(struct media_session *session, struct topo_node *topo_node);\n\nstatic HRESULT transform_node_handle_format_change(struct media_session *session, struct topo_node *topo_node,"
+  },
+  {
+    "commit": "27dea18",
+    "file": "dlls/mf/session.c",
+    "before": "    {\n        case MEMediaSample:\n            if (SUCCEEDED(hr = IMFMediaEvent_GetValue(event, &value)))\n                session_deliver_sample_to_node(session, topo_node, input, (IMFSample *)value.punkVal);\n            break;\n\n        case MEStreamFormatChanged:",
+    "after": "    {\n        case MEMediaSample:\n            if (SUCCEEDED(hr = IMFMediaEvent_GetValue(event, &value)))\n                session_deliver_sample_to_node(session, topo_node, input, (IMFSample *)value.punkVal,\n                        topo_node->type == MF_TOPOLOGY_TRANSFORM_NODE && stream == &topo_node->u.transform.inputs[input]);\n            break;\n\n        case MEStreamFormatChanged:"
+  },
+  {
+    "commit": "27dea18",
+    "file": "dlls/mf/session.c",
+    "before": "\n        while (stream->requests && drained)\n        {\n            session_deliver_sample_to_node(session, down_node, input, NULL);\n            stream->requests--;\n        }\n    }",
+    "after": "\n        while (stream->requests && drained)\n        {\n            session_deliver_sample_to_node(session, down_node, input, NULL, FALSE);\n            stream->requests--;\n        }\n    }"
+  },
+  {
+    "commit": "27dea18",
+    "file": "dlls/mf/session.c",
+    "before": "}\n\nstatic void session_deliver_sample_to_node(struct media_session *session, struct topo_node *topo_node, unsigned int input,\n        IMFSample *sample)\n{\n    HRESULT hr;\n",
+    "after": "}\n\nstatic void session_deliver_sample_to_node(struct media_session *session, struct topo_node *topo_node, unsigned int input,\n        IMFSample *sample, BOOL queued)\n{\n    HRESULT hr;\n"
+  },
+  {
+    "commit": "27dea18",
+    "file": "dlls/mf/session.c",
+    "before": "            }\n            break;\n        case MF_TOPOLOGY_TRANSFORM_NODE:\n            if (FAILED(hr = transform_node_push_sample(session, topo_node, input, sample)))\n                WARN(\"Failed to push or queue sample to transform, hr %#lx\\n\", hr);\n            if (!topo_node->u.transform.async)\n            {",
+    "after": "            }\n            break;\n        case MF_TOPOLOGY_TRANSFORM_NODE:\n            if (FAILED(hr = transform_node_push_sample(session, topo_node, input, sample, queued)))\n                WARN(\"Failed to push or queue sample to transform, hr %#lx\\n\", hr);\n            if (!topo_node->u.transform.async)\n            {"
+  },
+  {
+    "commit": "27dea18",
+    "file": "dlls/mf/session.c",
+    "before": "        return;\n    }\n\n    session_deliver_sample_to_node(session, node, input, value ? (IMFSample *)value->punkVal : NULL);\n}\n\nstatic void session_sink_invalidated(struct media_session *session, IMFMediaEvent *event, IMFStreamSink *sink)",
+    "after": "        return;\n    }\n\n    session_deliver_sample_to_node(session, node, input, value ? (IMFSample *)value->punkVal : NULL, FALSE);\n}\n\nstatic void session_sink_invalidated(struct media_session *session, IMFMediaEvent *event, IMFStreamSink *sink)"
+  },
+  {
+    "commit": "68ff9ef",
+    "file": "dlls/mf/session.c",
+    "before": "    }\n}\n\nstatic HRESULT transform_get_external_output_sample(const struct media_session *session, struct topo_node *transform,\n        DWORD output, const MFT_OUTPUT_STREAM_INFO *stream_info, IMFSample **sample)\n{\n    struct transform_stream *stream = &transform->u.transform.outputs[output];\n    DWORD buffer_size, sample_size, input;\n    IMFMediaBuffer *buffer = NULL;\n    struct topo_node *topo_node;\n    HRESULT hr;",
+    "after": "    }\n}\n\nstatic BOOL sample_has_buffer_capacity(IMFSample *sample, DWORD required_size)\n{\n    DWORD count, i, length;\n    IMFMediaBuffer *buffer;\n\n    if (FAILED(IMFSample_GetBufferCount(sample, &count)))\n        return FALSE;\n\n    for (i = 0; i < count; ++i)\n    {\n        HRESULT hr;\n\n        if (FAILED(IMFSample_GetBufferByIndex(sample, i, &buffer)))\n            return FALSE;\n        hr = IMFMediaBuffer_GetMaxLength(buffer, &length);\n        IMFMediaBuffer_Release(buffer);\n        if (FAILED(hr))\n            return FALSE;\n        if (length >= required_size)\n            return TRUE;\n        required_size -= length;\n    }\n\n    return !required_size;\n}\n\nstatic HRESULT transform_get_external_output_sample(const struct media_session *session, struct topo_node *transform,\n        DWORD output, const MFT_OUTPUT_STREAM_INFO *stream_info, IMFSample **sample)\n{\n    struct transform_stream *stream = &transform->u.transform.outputs[output];\n    DWORD buffer_size, input;\n    IMFMediaBuffer *buffer = NULL;\n    struct topo_node *topo_node;\n    HRESULT hr;"
+  },
+  {
+    "commit": "68ff9ef",
+    "file": "dlls/mf/session.c",
+    "before": "    if ((*sample = stream->allocated_sample))\n    {\n        stream->allocated_sample = NULL;\n        if (SUCCEEDED(IMFSample_GetTotalLength(*sample, &sample_size)) && sample_size >= buffer_size)\n            return S_OK;\n        IMFSample_Release(*sample);\n        *sample = NULL;",
+    "after": "    if ((*sample = stream->allocated_sample))\n    {\n        stream->allocated_sample = NULL;\n        /* A sample saved after NEED_MORE_INPUT can have no current data yet. */\n        if (sample_has_buffer_capacity(*sample, buffer_size))\n            return S_OK;\n        IMFSample_Release(*sample);\n        *sample = NULL;"
+  },
+  {
+    "commit": "4d03679",
+    "file": "dlls/mf/sar.c",
+    "before": "\nstatic HRESULT WINAPI audio_renderer_render_callback_GetParameters(IMFAsyncCallback *iface, DWORD *flags, DWORD *queue)\n{\n    return E_NOTIMPL;\n}\n\n/* Fills the rest of the audio client buffer with silence */",
+    "after": "\nstatic HRESULT WINAPI audio_renderer_render_callback_GetParameters(IMFAsyncCallback *iface, DWORD *flags, DWORD *queue)\n{\n    /* Device buffer events must not wait behind decoding and session work on\n     * the single-threaded standard queue. */\n    *flags = 0;\n    *queue = MFASYNC_CALLBACK_QUEUE_RT;\n    return S_OK;\n}\n\n/* Fills the rest of the audio client buffer with silence */"
+  },
+  {
+    "commit": "7d89d90",
+    "file": "dlls/mfsrcsnk/media_source.c",
+    "before": "    CRITICAL_SECTION cs;\n    IMFMediaEventQueue *queue;\n    IMFByteStream *stream;\n    WCHAR *url;\n    float rate;\n    BOOL thin;",
+    "after": "    CRITICAL_SECTION cs;\n    IMFMediaEventQueue *queue;\n    IMFByteStream *stream;\n    DWORD work_queue;\n    WCHAR *url;\n    float rate;\n    BOOL thin;"
+  },
+  {
+    "commit": "7d89d90",
+    "file": "dlls/mfsrcsnk/media_source.c",
+    "before": "{\n    HRESULT hr;\n\n    if (FAILED(hr = MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_STANDARD, &source->async_read_iface, NULL)))\n        ERR(\"Failed to queue async read for source %p, hr %#lx\\n\", source, hr);\n    source->pending_reads++;\n}",
+    "after": "{\n    HRESULT hr;\n\n    if (FAILED(hr = MFPutWorkItem(source->work_queue, &source->async_read_iface, NULL)))\n        ERR(\"Failed to queue async read for source %p, hr %#lx\\n\", source, hr);\n    source->pending_reads++;\n}"
+  },
+  {
+    "commit": "7d89d90",
+    "file": "dlls/mfsrcsnk/media_source.c",
+    "before": "    else if (stream->eos)\n        hr = MF_E_END_OF_STREAM;\n    else if (source->thin)\n        hr = MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_STANDARD, &stream->async_request_thin_iface, token);\n    else\n        hr = MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_STANDARD, &stream->async_request_iface, token);\n\n    LeaveCriticalSection(&source->cs);\n",
+    "after": "    else if (stream->eos)\n        hr = MF_E_END_OF_STREAM;\n    else if (source->thin)\n        hr = MFPutWorkItem(source->work_queue, &stream->async_request_thin_iface, token);\n    else\n        hr = MFPutWorkItem(source->work_queue, &stream->async_request_iface, token);\n\n    LeaveCriticalSection(&source->cs);\n"
+  },
+  {
+    "commit": "7d89d90",
+    "file": "dlls/mfsrcsnk/media_source.c",
+    "before": "    if (FAILED(hr = async_set_rate_params_create(rate, thin, &params)))\n        return hr;\n\n    hr = MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_STANDARD, &source->async_set_rate_iface, params);\n    IUnknown_Release(params);\n\n    return hr;",
+    "after": "    if (FAILED(hr = async_set_rate_params_create(rate, thin, &params)))\n        return hr;\n\n    hr = MFPutWorkItem(source->work_queue, &source->async_set_rate_iface, params);\n    IUnknown_Release(params);\n\n    return hr;"
+  },
+  {
+    "commit": "7d89d90",
+    "file": "dlls/mfsrcsnk/media_source.c",
+    "before": "        hr = MF_E_UNSUPPORTED_TIME_FORMAT;\n    else if (SUCCEEDED(hr = async_start_params_create(descriptor, format, position, &op)))\n    {\n        hr = MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_STANDARD, &source->async_start_iface, op);\n        IUnknown_Release(op);\n    }\n",
+    "after": "        hr = MF_E_UNSUPPORTED_TIME_FORMAT;\n    else if (SUCCEEDED(hr = async_start_params_create(descriptor, format, position, &op)))\n    {\n        hr = MFPutWorkItem(source->work_queue, &source->async_start_iface, op);\n        IUnknown_Release(op);\n    }\n"
+  },
+  {
+    "commit": "7d89d90",
+    "file": "dlls/mfsrcsnk/media_source.c",
+    "before": "    if (source->state == SOURCE_SHUTDOWN)\n        hr = MF_E_SHUTDOWN;\n    else\n        hr = MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_STANDARD, &source->async_stop_iface, NULL);\n\n    LeaveCriticalSection(&source->cs);\n",
+    "after": "    if (source->state == SOURCE_SHUTDOWN)\n        hr = MF_E_SHUTDOWN;\n    else\n        hr = MFPutWorkItem(source->work_queue, &source->async_stop_iface, NULL);\n\n    LeaveCriticalSection(&source->cs);\n"
+  },
+  {
+    "commit": "7d89d90",
+    "file": "dlls/mfsrcsnk/media_source.c",
+    "before": "    else if (source->state != SOURCE_RUNNING)\n        hr = MF_E_INVALID_STATE_TRANSITION;\n    else\n        hr = MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_STANDARD, &source->async_pause_iface, NULL);\n\n    LeaveCriticalSection(&source->cs);\n",
+    "after": "    else if (source->state != SOURCE_RUNNING)\n        hr = MF_E_INVALID_STATE_TRANSITION;\n    else\n        hr = MFPutWorkItem(source->work_queue, &source->async_pause_iface, NULL);\n\n    LeaveCriticalSection(&source->cs);\n"
+  },
+  {
+    "commit": "7d89d90",
+    "file": "dlls/mfsrcsnk/media_source.c",
+    "before": "\n    LeaveCriticalSection(&source->cs);\n\n    return S_OK;\n}\n",
+    "after": "\n    LeaveCriticalSection(&source->cs);\n\n    MFUnlockWorkQueue(source->work_queue);\n\n    return S_OK;\n}\n"
+  },
+  {
+    "commit": "7d89d90",
+    "file": "dlls/mfsrcsnk/media_source.c",
+    "before": "        return hr;\n    }\n\n    source->url = get_byte_stream_url(stream, url);\n    IMFByteStream_AddRef((source->stream = stream));\n",
+    "after": "        return hr;\n    }\n\n    /* Keep source commands and reads ordered without waiting for decoding on\n     * the global standard queue. */\n    if (FAILED(hr = MFAllocateWorkQueue(&source->work_queue)))\n    {\n        IMFMediaEventQueue_Release(source->queue);\n        free(source);\n        return hr;\n    }\n\n    source->url = get_byte_stream_url(stream, url);\n    IMFByteStream_AddRef((source->stream = stream));\n"
+  },
+  {
+    "commit": "911cd90",
+    "file": "dlls/mf/session.c",
+    "before": "static HRESULT WINAPI node_sample_allocator_cb_NotifyRelease(IMFVideoSampleAllocatorNotify *iface)\n{\n    struct topo_node *topo_node = impl_node_from_IMFVideoSampleAllocatorNotify(iface);\n    MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_STANDARD, &topo_node->session->sa_ready_callback, (IUnknown *)iface);\n    return S_OK;\n}\n",
+    "after": "static HRESULT WINAPI node_sample_allocator_cb_NotifyRelease(IMFVideoSampleAllocatorNotify *iface)\n{\n    struct topo_node *topo_node = impl_node_from_IMFVideoSampleAllocatorNotify(iface);\n    MFPutWorkItem(MFASYNC_CALLBACK_QUEUE_STANDARD, &topo_node->session->sa_ready_callback,\n            (IUnknown *)topo_node->node);\n    return S_OK;\n}\n"
+  },
+  {
+    "commit": "911cd90",
+    "file": "dlls/mf/session.c",
+    "before": "\nstatic HRESULT WINAPI session_sa_ready_callback_Invoke(IMFAsyncCallback *iface, IMFAsyncResult *result)\n{\n    IMFVideoSampleAllocatorNotify *notify = (IMFVideoSampleAllocatorNotify *)IMFAsyncResult_GetStateNoAddRef(result);\n    struct topo_node *topo_node = impl_node_from_IMFVideoSampleAllocatorNotify(notify), *up_node;\n    struct media_session *session = impl_from_sa_ready_callback_IMFAsyncCallback(iface);\n    DWORD output;\n\n    EnterCriticalSection(&session->cs);\n\n    if (topo_node->u.sink.requests)\n    {\n        if (!(up_node = session_get_topo_node_input(session, topo_node, 0, &output)))\n            WARN(\"Failed to node %p/%u input\\n\", topo_node, 0);",
+    "after": "\nstatic HRESULT WINAPI session_sa_ready_callback_Invoke(IMFAsyncCallback *iface, IMFAsyncResult *result)\n{\n    IMFTopologyNode *node = (IMFTopologyNode *)IMFAsyncResult_GetStateNoAddRef(result);\n    struct media_session *session = impl_from_sa_ready_callback_IMFAsyncCallback(iface);\n    struct topo_node *topo_node, *up_node;\n    DWORD output;\n\n    EnterCriticalSection(&session->cs);\n\n    /* The presentation may have been cleared while this notification was queued. */\n    if ((topo_node = session_get_topo_node(session, node)) && topo_node->node == node\n            && topo_node->type == MF_TOPOLOGY_OUTPUT_NODE && topo_node->u.sink.requests)\n    {\n        if (!(up_node = session_get_topo_node_input(session, topo_node, 0, &output)))\n            WARN(\"Failed to node %p/%u input\\n\", topo_node, 0);"
+  },
+  {
+    "commit": "977ee5d",
+    "file": "dlls/mf/session.c",
+    "before": "        case MF_TOPOLOGY_TRANSFORM_NODE:\n            if (FAILED(hr = transform_node_push_sample(session, topo_node, input, sample, queued)))\n                WARN(\"Failed to push or queue sample to transform, hr %#lx\\n\", hr);\n            if (!topo_node->u.transform.async)\n            {\n                transform_node_pull_samples(session, topo_node);\n                transform_node_deliver_samples(session, topo_node);\n            }\n            break;\n        case MF_TOPOLOGY_TEE_NODE:\n            FIXME(\"Unhandled downstream node type %d.\\n\", topo_node->type);",
+    "after": "        case MF_TOPOLOGY_TRANSFORM_NODE:\n            if (FAILED(hr = transform_node_push_sample(session, topo_node, input, sample, queued)))\n                WARN(\"Failed to push or queue sample to transform, hr %#lx\\n\", hr);\n            /* The delivery loop pulls output when it has a downstream request.\n             * Pulling here as well retries empty transforms and locks video output\n             * surfaces while unrelated streams are waiting for the session. */\n            if (!topo_node->u.transform.async)\n                transform_node_deliver_samples(session, topo_node);\n            break;\n        case MF_TOPOLOGY_TEE_NODE:\n            FIXME(\"Unhandled downstream node type %d.\\n\", topo_node->type);"
+  },
+  {
+    "commit": "977ee5d",
+    "file": "dlls/mf/session.c",
+    "before": "    switch (topo_node->type)\n    {\n        case MF_TOPOLOGY_TRANSFORM_NODE:\n            transform_node_pull_samples(session, topo_node);\n            transform_node_deliver_samples(session, topo_node);\n            break;\n        default:",
+    "after": "    switch (topo_node->type)\n    {\n        case MF_TOPOLOGY_TRANSFORM_NODE:\n            if (topo_node->u.transform.async)\n                transform_node_pull_samples(session, topo_node);\n            transform_node_deliver_samples(session, topo_node);\n            break;\n        default:"
+  },
+  {
+    "commit": "dac50ab",
+    "file": "dlls/winegstreamer/gst_private.h",
+    "before": " * to be queued and zero-copy support, use the helpers below instead.\n */\nHRESULT wg_transform_push_data(wg_transform_t transform, struct wg_sample *sample);\nHRESULT wg_transform_read_data(wg_transform_t transform, struct wg_sample *sample);\n\nHRESULT gstreamer_byte_stream_handler_create(REFIID riid, void **obj);",
+    "after": " * to be queued and zero-copy support, use the helpers below instead.\n */\nHRESULT wg_transform_push_data(wg_transform_t transform, struct wg_sample *sample);\n/* A NULL sample probes for pending work without decoding or allocating output. */\nHRESULT wg_transform_read_data(wg_transform_t transform, struct wg_sample *sample);\n\nHRESULT gstreamer_byte_stream_handler_create(REFIID riid, void **obj);"
+  },
+  {
+    "commit": "dac50ab",
+    "file": "dlls/winegstreamer/wg_sample.c",
+    "before": "\n    TRACE_(mfplat)(\"transform %#I64x, sample %p, flags %p.\\n\", transform, sample, flags);\n\n    if (FAILED(hr = wg_sample_create_mf(sample, &wg_sample)))\n        return hr;\n",
+    "after": "\n    TRACE_(mfplat)(\"transform %#I64x, sample %p, flags %p.\\n\", transform, sample, flags);\n\n    /* Empty video reads must not map a recycled GPU surface just to discover\n     * that the transform needs more input. Keep the real read responsible for\n     * decoding and allocation once any input, output, or drain work is pending. */\n    if (mf_sample_size && FAILED(hr = wg_transform_read_data(transform, NULL)))\n        return hr;\n\n    if (FAILED(hr = wg_sample_create_mf(sample, &wg_sample)))\n        return hr;\n"
+  },
+  {
+    "commit": "dac50ab",
+    "file": "dlls/winegstreamer/wg_transform.c",
+    "before": "    bool discard_data;\n    NTSTATUS status;\n\n    if (sample->stride != transform->attrs.output_plane_stride)\n    {\n        GST_INFO(\"Reconfiguring to stride %u\", sample->stride);",
+    "after": "    bool discard_data;\n    NTSTATUS status;\n\n    /* A NULL sample only checks whether a read can make progress. Do not step\n     * the pipeline here: it may allocate from the caller's output sample. */\n    if (!sample)\n    {\n        params->result = transform->output_sample || gst_atomic_queue_length(transform->output_queue)\n                || gst_atomic_queue_length(transform->input_queue) || transform->draining\n                || (transform->stepper && gst_atomic_queue_length(transform->stepper->fifo))\n                ? S_OK : MF_E_TRANSFORM_NEED_MORE_INPUT;\n        return STATUS_SUCCESS;\n    }\n\n    if (sample->stride != transform->attrs.output_plane_stride)\n    {\n        GST_INFO(\"Reconfiguring to stride %u\", sample->stride);"
+  }
+]

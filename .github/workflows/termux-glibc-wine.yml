@@ -779,6 +779,19 @@ jobs:
             fi
           fi
 
+      - name: 应用 MF / winegstreamer OP 音频连续性修复（f04a00a–dac50ab）
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="${WINE_SOURCE_DIR:-${WINE_SOURCE_TREE:-}}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] && [ -d "$SRC/dlls/mf" ] || {
+            echo "ERROR: Wine media source directory missing: $SRC" >&2; exit 1;
+          }
+          python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" "$SRC"
+
       - name: 应用 winegstreamer 动态视频尺寸修复（9c3f05c，所有构建分支）
         shell: bash
         run: |
@@ -2920,6 +2933,19 @@ jobs:
       # 整屏 ClipCursor/SetCapture 会留下覆盖 X 屏幕的指针抓取，两个问题同样存在。
       # 单独成步，避免撑爆「构建 Wine WOW64」那一步的脚本长度上限（21000 字符）。
       # ============================================================
+      - name: 应用 MF / winegstreamer OP 音频连续性修复（f04a00a–dac50ab）
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="${WINE_SOURCE_DIR:-${WINE_SOURCE_TREE:-}}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] && [ -d "$SRC/dlls/mf" ] || {
+            echo "ERROR: Wine media source directory missing: $SRC" >&2; exit 1;
+          }
+          python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" "$SRC"
+
       - name: 应用 winegstreamer 动态视频尺寸修复（9c3f05c，所有构建分支）
         shell: bash
         run: |

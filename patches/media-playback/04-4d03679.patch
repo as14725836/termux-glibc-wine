@@ -1,0 +1,29 @@
+From 4d03679aaad96c7670a2372a530144b8ebd97989 Mon Sep 17 00:00:00 2001
+From: as14725836 <as14725836@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 21:33:01 +0000
+Subject: [PATCH] mf: Dispatch audio renderer buffer callbacks on the RT queue.
+
+---
+ dlls/mf/sar.c | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/mf/sar.c b/dlls/mf/sar.c
+index 6e688d1..389aa5b 100644
+--- a/dlls/mf/sar.c
++++ b/dlls/mf/sar.c
+@@ -2047,7 +2047,11 @@ static ULONG WINAPI audio_renderer_render_callback_Release(IMFAsyncCallback *ifa
+ 
+ static HRESULT WINAPI audio_renderer_render_callback_GetParameters(IMFAsyncCallback *iface, DWORD *flags, DWORD *queue)
+ {
+-    return E_NOTIMPL;
++    /* Device buffer events must not wait behind decoding and session work on
++     * the single-threaded standard queue. */
++    *flags = 0;
++    *queue = MFASYNC_CALLBACK_QUEUE_RT;
++    return S_OK;
+ }
+ 
+ /* Fills the rest of the audio client buffer with silence */
+-- 
+2.43.0
+
