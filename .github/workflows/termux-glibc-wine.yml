@@ -2921,12 +2921,7 @@ jobs:
           # 记录源码树绝对路径，供下一步（拆分出的编译步骤）使用
           echo "$PWD" > /tmp/wine_srcdir.txt
           echo "WINE_SRCDIR=$PWD"
-      # ============================================================
-      # winex11 虚拟桌面（as14725836/wine@7cc6cb88 + 245b18a）
-      # proton-9.0-x86_64 是 Proton 9 树：桌面窗口被误判成整屏全屏、
-      # 整屏 ClipCursor/SetCapture 会留下覆盖 X 屏幕的指针抓取，两个问题同样存在。
-      # 单独成步，避免撑爆「构建 Wine WOW64」那一步的脚本长度上限（21000 字符）。
-      # ============================================================
+      # winex11 虚拟桌面补丁仅由 build-proton 应用。
       - name: 应用 MF / winegstreamer 播放修复（音频补充、分配器重试、EVR 追帧）及 DWProton 定时器与解码器修复
         shell: bash
         run: |
@@ -2989,14 +2984,6 @@ jobs:
               ;;
             *) echo "ERROR: DDraw GDI 修复注入失败: $_res" >&2; exit 1 ;;
           esac
-      - name: winex11 虚拟桌面补丁（proton-9.0-x86_64）
-        shell: bash
-        if: ${{ github.event.inputs.wine_branch == 'proton-9.0-x86_64' }}
-        run: |
-          set -e
-          _SRC="$(cat /tmp/wine_srcdir.txt 2>/dev/null || echo wine)"
-          cd "$_SRC" || exit 1
-          python3 "$GITHUB_WORKSPACE/patches/inject_winex11_virtual_desktop.py" --proton "$PWD" || exit 1
 
       - name: 实现 D2D DeviceContext 多线程选项
         shell: bash
