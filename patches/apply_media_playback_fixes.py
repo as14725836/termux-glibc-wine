@@ -64,6 +64,19 @@ def change_once(text, old, new):
     return text
 
 
+SAR_REFILL = """    /* Refill the software queue while the audio client still has data to play.
+     * Waiting for an empty queue leaves only the device padding to cover the
+     * asynchronous sample request and decoding latency. */
+    if (renderer->state == STREAM_STATE_RUNNING &&
+            renderer->queued_frames < renderer->max_frames &&
+            !(renderer->flags & SAR_SAMPLE_REQUESTED))
+    {
+        if (SUCCEEDED(IMFMediaEventQueue_QueueEventParamVar(renderer->stream_event_queue,
+                MEStreamSinkRequestSample, &GUID_NULL, S_OK, NULL)))
+            renderer->flags |= SAR_SAMPLE_REQUESTED;
+    }"""
+
+
 def refill_audio(text):
     state = 'renderer->clock_state == MFCLOCK_STATE_RUNNING'
     modern = state in text
@@ -82,17 +95,7 @@ def refill_audio(text):
         if (renderer->flags & SAR_ADDING_SILENCE)
             audio_renderer_render_silence(renderer);
     }"""
-    new = """    /* Refill the software queue while the audio client still has data to play.
-     * Waiting for an empty queue leaves only the device padding to cover the
-     * asynchronous sample request and decoding latency. */
-    if (""" + state + """ &&
-            renderer->queued_frames < renderer->max_frames &&
-            !(renderer->flags & SAR_SAMPLE_REQUESTED))
-    {
-        if (SUCCEEDED(IMFMediaEventQueue_QueueEventParamVar(renderer->stream_event_queue,
-                MEStreamSinkRequestSample, &GUID_NULL, S_OK, NULL)))
-            renderer->flags |= SAR_SAMPLE_REQUESTED;
-    }"""
+    new = SAR_REFILL.replace('renderer->state == STREAM_STATE_RUNNING', state)
     if modern:
         new += """
 
@@ -105,6 +108,79 @@ def refill_audio(text):
         renderer->flags |= SAR_SAMPLE_REQUESTED;
     }"""
     return update_function(text, 'audio_renderer_render', lambda body: change_once(body, old, new))
+
+
+SAR_WINDOW = '''/* Called under renderer->cs. Count only requests accepted by the queue. */
+static void audio_renderer_request_ahead(struct audio_renderer *renderer, unsigned int limit)
+{
+    while (!(renderer->flags & SAR_SHUT_DOWN) && renderer->pending_samples < limit)
+    {
+        if (FAILED(IMFMediaEventQueue_QueueEventParamVar(renderer->stream_event_queue,
+                MEStreamSinkRequestSample, &GUID_NULL, S_OK, NULL)))
+            break;
+        ++renderer->pending_samples;
+    }
+}
+
+static void audio_renderer_refill_window(struct audio_renderer *renderer)
+{
+    /* Allow several audio packets per video callback, with less read-ahead near capacity. */
+    if (renderer->state == STREAM_STATE_RUNNING && renderer->queued_frames < renderer->max_frames)
+        audio_renderer_request_ahead(renderer, renderer->queued_frames < renderer->max_frames / 2 ? 4 : 1);
+}
+'''
+
+
+def pipeline_audio(text):
+    """Extend only legacy SAR with the two-request preroll layout."""
+    if 'audio_renderer_request_ahead(' in text:
+        if SAR_WINDOW not in text or text.count('audio_renderer_refill_window(renderer);') != 2:
+            raise ValueError('Partial SAR request window')
+        return text
+    text = refill_audio(text)
+    if 'renderer->clock_state == MFCLOCK_STATE_RUNNING' in text or 'static void audio_renderer_preroll(' not in text:
+        return text
+    preroll = '''static void audio_renderer_preroll(struct audio_renderer *renderer)
+{
+    unsigned int i;
+    if (renderer->flags & SAR_PREROLLED)
+        return;
+    for (i = 0; i < 2; ++i)
+        IMFMediaEventQueue_QueueEventParamVar(renderer->stream_event_queue, MEStreamSinkRequestSample, &GUID_NULL, S_OK, NULL);
+    renderer->flags |= SAR_PREROLLED;
+}'''
+    if not re.search(pattern(preroll), text):
+        return text
+    text = replace(text, preroll, SAR_WINDOW + '''
+static void audio_renderer_preroll(struct audio_renderer *renderer)
+{
+    EnterCriticalSection(&renderer->cs);
+    if (!(renderer->flags & (SAR_PREROLLED | SAR_SHUT_DOWN)))
+    {
+        audio_renderer_request_ahead(renderer, 2);
+        renderer->flags |= SAR_PREROLLED;
+    }
+    LeaveCriticalSection(&renderer->cs);
+}''')
+    text = replace(text, 'unsigned int queued_frames;', 'unsigned int queued_frames;\n    unsigned int pending_samples;')
+    text = replace(text, '''renderer->flags &= ~SAR_SAMPLE_REQUESTED;
+        if (renderer->queued_frames < renderer->max_frames && renderer->state == STREAM_STATE_RUNNING)
+        {
+            IMFMediaEventQueue_QueueEventParamVar(renderer->stream_event_queue, MEStreamSinkRequestSample,
+                    &GUID_NULL, S_OK, NULL);
+            renderer->flags |= SAR_SAMPLE_REQUESTED;
+        }''', '''if (renderer->pending_samples)
+            --renderer->pending_samples;
+        if (SUCCEEDED(hr))
+            audio_renderer_refill_window(renderer);''')
+    text = replace(text, SAR_REFILL, '    audio_renderer_refill_window(renderer);')
+    text = update_function(text, 'audio_renderer_stream_Flush', lambda body: replace(body,
+            'renderer->queued_frames = 0;', 'renderer->queued_frames = 0;\n    renderer->pending_samples = 0;'))
+    text, count = re.subn(r'^( +)renderer->flags &= ~SAR_PREROLLED;',
+            r'\1renderer->pending_samples = 0;\n\1renderer->flags &= ~SAR_PREROLLED;', text, flags=re.M)
+    if count != 2 or 'renderer->flags & SAR_SAMPLE_REQUESTED' in text:
+        raise ValueError('Unexpected legacy SAR request lifetime')
+    return text
 
 
 def gate_allocator(text):
@@ -197,7 +273,7 @@ def catch_up_video(text):
 
 
 MF_FIXES = (
-    ('7f94b48 refill', 'dlls/mf/sar.c', refill_audio),
+    ('7f94b48 refill', 'dlls/mf/sar.c', pipeline_audio),
     ('allocator retry', 'dlls/mf/session.c', gate_allocator),
     ('late EVR frames', 'dlls/mf/evr.c', catch_up_video),
 )

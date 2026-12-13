@@ -10,6 +10,53 @@ spec.loader.exec_module(media)
 
 
 class PlaybackTest(unittest.TestCase):
+    def test_sar_request_window(self):
+        import shutil
+        import subprocess
+        import tempfile
+        if not shutil.which('cc'):
+            self.skipTest('requires cc')
+        source = """
+#include <assert.h>
+#define SAR_SHUT_DOWN 1
+#define STREAM_STATE_RUNNING 1
+#define FAILED(x) ((x) < 0)
+static int calls, fail;
+#define IMFMediaEventQueue_QueueEventParamVar(...) (++calls == fail ? -1 : 0)
+struct audio_renderer { unsigned flags, pending_samples, state, queued_frames, max_frames; };
+""" + media.SAR_WINDOW + """
+int main(void)
+{
+    struct audio_renderer r = {.max_frames = 4800};
+    audio_renderer_refill_window(&r);
+    assert(!calls);
+    r.state = STREAM_STATE_RUNNING;
+    fail = 2;
+    audio_renderer_refill_window(&r);
+    assert(calls == 2 && r.pending_samples == 1);
+    audio_renderer_refill_window(&r);
+    audio_renderer_refill_window(&r);
+    assert(calls == 5 && r.pending_samples == 4);
+    r.queued_frames = 3072;
+    r.pending_samples = 0;
+    audio_renderer_refill_window(&r);
+    assert(r.pending_samples == 1);
+    r.queued_frames = r.max_frames;
+    r.pending_samples = 0;
+    audio_renderer_refill_window(&r);
+    r.flags = SAR_SHUT_DOWN;
+    r.queued_frames = 0;
+    audio_renderer_refill_window(&r);
+    assert(calls == 6 && !r.pending_samples);
+    return 0;
+}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = str(Path(tmp) / 'window')
+            subprocess.run(['cc', '-std=c99', '-Wall', '-Werror', '-x', 'c', '-', '-o', exe],
+                           input=source, text=True, check=True)
+            subprocess.run([exe], timeout=5, check=True)
+
     def test_wine10_refill(self):
         source = """static void audio_renderer_render(void)
 {
