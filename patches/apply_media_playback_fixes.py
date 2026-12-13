@@ -62,6 +62,22 @@ def apply(root):
         c, f = h['commit'], h['file']
         text = texts[f]
         old, new = h['before'], h['after']
+        if c == 'dac50ab' and f.endswith('/wg_sample.c'):
+            before, after = minimal_hunk(old, new)
+            state = 'not-applicable: no MF video sample size parameter'
+
+            def video_probe(body):
+                nonlocal state
+                signature = body.split('\n{', 1)[0]
+                present = bool(re.search(pattern(after), body))
+                if not re.search(r'\bDWORD\s+mf_sample_size\s*,', signature):
+                    return replace(body, after, before) if present else body
+                state = 'already' if present else 'applied'
+                return body if present else replace(body, before, after)
+
+            texts[f] = update_function(text, 'wg_transform_read_mf', video_probe)
+            reports.append((c, f, state))
+            continue
         # The pending-sample switch is identical on synchronous-only trees.
         # Resolve this before the generic full-context match can add .async.
         if c == '977ee5d' and not re.search(r'\bBOOL\s+async\s*;', text):
