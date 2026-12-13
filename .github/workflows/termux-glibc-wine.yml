@@ -769,7 +769,7 @@ jobs:
             fi
           fi
 
-      - name: 应用 MF / winegstreamer OP 音频连续性修复（f04a00a–dac50ab）
+      - name: 应用 MF / winegstreamer 播放修复（音频补充、分配器重试、EVR 追帧）
         shell: bash
         run: |
           set -euo pipefail
@@ -2926,7 +2926,7 @@ jobs:
       # 整屏 ClipCursor/SetCapture 会留下覆盖 X 屏幕的指针抓取，两个问题同样存在。
       # 单独成步，避免撑爆「构建 Wine WOW64」那一步的脚本长度上限（21000 字符）。
       # ============================================================
-      - name: 应用 MF / winegstreamer OP 音频连续性修复（f04a00a–dac50ab）
+      - name: 应用 MF / winegstreamer 播放修复（音频补充、分配器重试、EVR 追帧）
         shell: bash
         run: |
           set -euo pipefail
@@ -2938,17 +2938,6 @@ jobs:
             echo "ERROR: Wine media source directory missing: $SRC" >&2; exit 1;
           }
           python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" "$SRC"
-          if [[ "${SAFE_WINE_BRANCH:-}" == staging && "${WINE_VERSION_ACTUAL#wine-}" == 11.23 ]]; then
-            # Include DWProton 7f94b48 and guard the uncached Wine allocator path.
-            patch_file="$GITHUB_WORKSPACE/patches/media-playback/wine-11.23-mf-playback.patch"
-            if ! git -C "$SRC" apply --check --reverse "$patch_file" 2>/dev/null; then
-              git -C "$SRC" apply --check "$patch_file"
-              git -C "$SRC" apply "$patch_file"
-            fi
-            git -C "$SRC" apply --check --reverse "$patch_file"
-            echo 'MF 11.23 verified (7f94b48 refill, allocator retry, late EVR frames)'
-          fi
-
       - name: 应用 winegstreamer 动态视频尺寸修复（9c3f05c，所有构建分支）
         shell: bash
         run: |

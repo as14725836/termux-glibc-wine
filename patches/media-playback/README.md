@@ -8,7 +8,7 @@ This directory preserves the eight original commits from
 Run `python3 patches/apply_media_playback_fixes.py /path/to/wine`.
 Both Proton and Wine WOW64 jobs run this mandatory step before configuration.
 The original patches are provenance; `hunks.json` contains their before/after
-blocks for content-based application. The adapter stages all six files in
+blocks for content-based application. The adapter stages all seven files in
 memory and rejects missing or ambiguous anchors before writing any changes.
 Repeated application recognizes existing fixes.
 
@@ -35,3 +35,22 @@ rejects them before patching or compilation.
 
 Source adaptation checks and repeated-application checks are distinct from
 Actions compilation and real-device playback validation.
+
+## Playback fixes for Wine 10 and newer
+
+The adapter applies the three changes from `b2a1886` by source layout.
+`wine-11.23-mf-playback.patch` preserves the original Wine Staging diff.
+The adapter replaces the standalone patch step.
+
+- Audio refill uses the running state available in the renderer and keeps
+  silence handling on trees that support it (DWProton `7f94b48`).
+- Allocator release retries consume an actual `MF_E_SAMPLEALLOCATOR_EMPTY`
+  wait once. Flush and format changes clear the wait.
+- Single-stream EVR skips at most four consecutive late samples before the
+  synchronous mixer. A skip requires a successful replacement request.
+
+Termux Wine and Proton apply the full set. ARM64 Wine and both Winlator jobs
+use `--mf-only` to limit changes to `sar.c`, `session.c` and `evr.c`, including
+`911cd90` for allocator notification lifetime. All jobs require Wine 10 or newer.
+Run `python3 -m unittest discover -s patches/tests -p test_media_playback.py`
+for the layout and repeat-application tests.

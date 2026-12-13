@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the eight media fixes f04a00a through dac50ab, inclusive.
+"""Apply MF playback and DWProton media fixes to Wine and Proton sources.
 
 Edits are staged in memory; ambiguous or unsupported layouts fail atomically.
 """
@@ -52,9 +52,163 @@ def minimal_hunk(before, after):
     return '\n'.join(a), '\n'.join(b)
 
 
-def apply(root):
+
+
+def change_once(text, old, new):
+    """Require a unique complete replacement, including on subsequent runs."""
+    found = list(re.finditer(pattern(new), text))
+    if not found:
+        return replace(text, old, new)
+    if len(found) != 1 or re.search(pattern(old), text[:found[0].start()] + '\n' + text[found[0].end():]):
+        raise ValueError(f'Ambiguous media fix: {old[:80]!r}')
+    return text
+
+
+def refill_audio(text):
+    state = 'renderer->clock_state == MFCLOCK_STATE_RUNNING'
+    modern = state in text
+    if not modern:
+        state = 'renderer->state == STREAM_STATE_RUNNING'
+    if state not in text or ('SAR_ADDING_SILENCE' in text) != modern:
+        raise ValueError('Unknown audio renderer state or silence handling')
+    old = """    if (list_empty(&renderer->queue))
+    {
+        if (!(renderer->flags & SAR_SAMPLE_REQUESTED))
+        {
+            IMFMediaEventQueue_QueueEventParamVar(renderer->stream_event_queue, MEStreamSinkRequestSample, &GUID_NULL, S_OK, NULL);
+            renderer->flags |= SAR_SAMPLE_REQUESTED;
+        }
+
+        if (renderer->flags & SAR_ADDING_SILENCE)
+            audio_renderer_render_silence(renderer);
+    }"""
+    new = """    /* Refill the software queue while the audio client still has data to play.
+     * Waiting for an empty queue leaves only the device padding to cover the
+     * asynchronous sample request and decoding latency. */
+    if (""" + state + """ &&
+            renderer->queued_frames < renderer->max_frames &&
+            !(renderer->flags & SAR_SAMPLE_REQUESTED))
+    {
+        if (SUCCEEDED(IMFMediaEventQueue_QueueEventParamVar(renderer->stream_event_queue,
+                MEStreamSinkRequestSample, &GUID_NULL, S_OK, NULL)))
+            renderer->flags |= SAR_SAMPLE_REQUESTED;
+    }"""
+    if modern:
+        new += """
+
+    if (list_empty(&renderer->queue) && (renderer->flags & SAR_ADDING_SILENCE))
+        audio_renderer_render_silence(renderer);"""
+    else:
+        old = """    if (list_empty(&renderer->queue) && !(renderer->flags & SAR_SAMPLE_REQUESTED))
+    {
+        IMFMediaEventQueue_QueueEventParamVar(renderer->stream_event_queue, MEStreamSinkRequestSample, &GUID_NULL, S_OK, NULL);
+        renderer->flags |= SAR_SAMPLE_REQUESTED;
+    }"""
+    return update_function(text, 'audio_renderer_render', lambda body: change_once(body, old, new))
+
+
+def gate_allocator(text):
+    def edit(name, old, new):
+        nonlocal text
+        text = update_function(text, name, lambda body: change_once(body, old, new))
+
+    notify = 'IMFVideoSampleAllocatorNotify notify_cb;'
+    text = change_once(text, notify, 'BOOL waiting_for_allocator;\n            ' + notify)
+    allocate = 'hr = IMFVideoSampleAllocator_AllocateSample(topo_node->u.sink.allocator, sample);'
+    edit('transform_get_external_output_sample', allocate, allocate + '''
+        topo_node->u.sink.waiting_for_allocator = hr == MF_E_SAMPLEALLOCATOR_EMPTY;''')
+    edit('session_sa_ready_callback_Invoke', 'else session_deliver_pending_samples(session, up_node);',
+         """        else if (topo_node->u.sink.waiting_for_allocator)
+        {
+            /* ProcessOutput also returns the sample when it needs more input.
+             * Consume a real allocator stall only once, under the session lock. */
+            topo_node->u.sink.waiting_for_allocator = FALSE;
+            session_deliver_pending_samples(session, up_node);
+        }""")
+    # Wine 10.0 only has session_flush_nodes().
+    if 'session_flush_sinks(' in text:
+        edit('session_flush_sinks', 'if (node->u.sink.requests)',
+             'node->u.sink.waiting_for_allocator = FALSE;\n            if (node->u.sink.requests)')
+    edit('session_flush_nodes', 'if (node->type == MF_TOPOLOGY_OUTPUT_NODE) IMFStreamSink_Flush(node->object.sink_stream);',
+         """        if (node->type == MF_TOPOLOGY_OUTPUT_NODE)
+        {
+            node->u.sink.waiting_for_allocator = FALSE;
+            IMFStreamSink_Flush(node->object.sink_stream);
+        }""")
+    reset = 'if (SUCCEEDED(hr = IMFVideoSampleAllocator_UninitializeSampleAllocator(topo_node->u.sink.allocator)))'
+    indent = 16 if 'if (SUCCEEDED(hr) && topo_node->u.sink.allocator)' in text else 12
+    edit('session_handle_format_change', reset,
+         'topo_node->u.sink.waiting_for_allocator = FALSE;\n' + ' ' * indent + reset)
+    return text
+
+
+EVR_HELPER = r"""/* Catch up before the synchronous mixer performs CPU conversion and upload.
+ * Bound consecutive skips so a clock discontinuity cannot blank the stream. */
+static BOOL video_stream_skip_late_sample(struct video_stream *stream, IMFSample *sample, LONGLONG timestamp)
+{
+    LONGLONG now, duration;
+
+    if (!stream->id && stream->parent->stream_count == 1 && (stream->flags & EVR_STREAM_STARTED)
+            && !(stream->flags & EVR_STREAM_PREROLLING) && stream->parent->state == EVR_STATE_RUNNING
+            && stream->late_skips < 4 && timestamp >= 0
+            && SUCCEEDED(IMFSample_GetSampleDuration(sample, &duration)) && duration > 0
+            && duration <= MFCLOCK_FREQUENCY_HNS / 10
+            && SUCCEEDED(IMFPresentationClock_GetTime(stream->parent->clock, &now))
+            && now > timestamp && now - timestamp > max(2 * duration, MFCLOCK_FREQUENCY_HNS / 20)
+            && SUCCEEDED(IMFMediaEventQueue_QueueEventParamVar(stream->event_queue,
+                    MEStreamSinkRequestSample, &GUID_NULL, S_OK, NULL)))
+    {
+        if (!stream->late_skips) TRACE("Skipping late EVR sample at %s.\n", debugstr_time(timestamp));
+        ++stream->late_skips;
+        return TRUE;
+    }
+    stream->late_skips = 0;
+    return FALSE;
+}"""
+
+
+def catch_up_video(text):
+    parent = 'struct video_renderer *parent;'
+    text = change_once(text, parent, 'unsigned int late_skips;\n    ' + parent)
+    signature = 'static HRESULT WINAPI video_stream_sink_ProcessSample(IMFStreamSink *iface, IMFSample *sample)'
+    text = change_once(text, signature, EVR_HELPER + '\n\n' + signature)
+
+    def process(body):
+        for guard in ('!stream->parent->clock', 'IMFSample_GetSampleTime(sample, &timestamp)',
+                      'stream->parent->state == EVR_STATE_RUNNING || stream->flags & EVR_STREAM_PREROLLING'):
+            if not re.search(pattern(guard), body):
+                raise ValueError(f'Unknown EVR clock or stream state: {guard}')
+        start = 'if (!(stream->flags & EVR_STREAM_STARTED))'
+        return change_once(body, start, """        if (video_stream_skip_late_sample(stream, sample, timestamp))
+        {
+            LeaveCriticalSection(&stream->cs);
+            return S_OK;
+        }
+
+        """ + start)
+
+    text = update_function(text, 'video_stream_sink_ProcessSample', process)
+    end = 'stream->flags &= ~EVR_STREAM_STARTED;'
+    text = update_function(text, 'video_stream_end_of_stream', lambda body: change_once(
+        body, end, 'stream->late_skips = 0;\n    ' + end))
+    lock = 'EnterCriticalSection(&stream->cs);'
+    return update_function(text, 'video_stream_sink_Flush', lambda body: change_once(
+        body, lock, lock + '\n    stream->late_skips = 0;'))
+
+
+MF_FIXES = (
+    ('7f94b48 refill', 'dlls/mf/sar.c', refill_audio),
+    ('allocator retry', 'dlls/mf/session.c', gate_allocator),
+    ('late EVR frames', 'dlls/mf/evr.c', catch_up_video),
+)
+
+
+def apply(root, mf_only=False):
     hunks = json.loads((DATA / 'hunks.json').read_text())
-    paths = {h['file'] for h in hunks}
+    if mf_only:
+        # Queue a refcounted topology node before gating the release callback.
+        hunks = [h for h in hunks if h['commit'] == '911cd90']
+    paths = {h['file'] for h in hunks} | {f for _, f, _ in MF_FIXES}
     texts = {f: (root / f).read_text() for f in paths}
     original = dict(texts)
     reports = []
@@ -197,6 +351,12 @@ def apply(root):
     session = texts['dlls/mf/session.c']
     if 'u.transform.async' in session and not re.search(r'\bBOOL\s+async\s*;', session):
         raise ValueError('Transform async access without a field declaration')
+    for label, f, fix in MF_FIXES:
+        before = texts[f]
+        texts[f] = fix(before)
+        if fix(texts[f]) != texts[f]:
+            raise ValueError(f'Incomplete {label} fix in {f}')
+        reports.append((label, f, 'already' if texts[f] == before else 'applied'))
     for f, text in texts.items():
         if text != original[f]:
             (root / f).write_text(text)
@@ -208,9 +368,10 @@ def apply(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('source', type=Path)
+    parser.add_argument('--mf-only', action='store_true', help='Only apply playback fixes and allocator notification lifetime protection')
     args = parser.parse_args()
     try:
-        apply(args.source.resolve())
+        apply(args.source.resolve(), mf_only=args.mf_only)
     except (OSError, ValueError) as error:
         print(f'ERROR: media playback patch set: {error}', file=sys.stderr)
         return 1

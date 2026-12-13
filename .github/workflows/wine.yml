@@ -1380,6 +1380,13 @@ jobs:
               ;;
           esac
           echo "imopara2 self-check: $(grep -c 'ignoring fatal init failure' dlls/ntdll/loader.c 2>/dev/null || echo 0)"
+      - name: 应用 MF 播放修复（音频补充、分配器重试、EVR 追帧）
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="${WINE_SOURCE_DIR}/source"
+          python3 "$GITHUB_WORKSPACE/patches/check_wine_version.py" "$SRC"
+          python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" --mf-only "$SRC"
       # ============================================================
       # EVR 视频修复（as14725836/wine 最近 11 个 EVR 提交，所有分支）
       # evr.c 输入格式白名单 + dxva2/mf-samples/mixer-cpu/d3d9 修复，

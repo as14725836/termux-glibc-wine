@@ -800,6 +800,13 @@ jobs:
             *) echo "ERROR: DDraw GDI 注入器返回异常状态: $_res" >&2; exit 1 ;;
           esac
 
+      - name: 应用 MF 播放修复（音频补充、分配器重试、EVR 追帧）
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="${WINE_SOURCE_DIR}"
+          python3 "$GITHUB_WORKSPACE/patches/check_wine_version.py" "$SRC"
+          python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" --mf-only "$SRC"
       - name: 应用 Siglus WMP 视频播放补丁（版本自适应/幂等）
         shell: bash
         run: |
@@ -2264,6 +2271,13 @@ jobs:
           cd "$_SRC" || exit 1
           python3 "$GITHUB_WORKSPACE/patches/inject_winex11_virtual_desktop.py" --proton "$PWD" || exit 1
 
+      - name: 应用 MF 播放修复（音频补充、分配器重试、EVR 追帧）
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="$(cat /tmp/wine_srcdir.txt)"
+          python3 "$GITHUB_WORKSPACE/patches/check_wine_version.py" "$SRC"
+          python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" --mf-only "$SRC"
       - name: 应用 Siglus WMP 视频播放补丁（版本自适应/幂等）
         shell: bash
         run: |
