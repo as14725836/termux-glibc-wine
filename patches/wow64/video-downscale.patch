@@ -1,0 +1,110 @@
+From f371a4f273fb936040199a33058a176d5cd712c2
+Subject: video: Use linear filtering for downscaling in MediaEngine, EVR and VMR9
+
+diff --git a/dlls/evr/presenter.c b/dlls/evr/presenter.c
+--- a/dlls/evr/presenter.c
++++ b/dlls/evr/presenter.c
+@@ -552,2 +552,3 @@ static void video_presenter_sample_present(struct video_presenter *presenter, IM
+     IDirect3DSurface9 *surface, *backbuffer;
++    D3DSURFACE_DESC src_desc, dst_desc;
+     IDirect3DDevice9 *device;
+@@ -579,3 +580,8 @@ static void video_presenter_sample_present(struct video_presenter *presenter, IM
+             IDirect3DSwapChain9_GetDevice(presenter->swapchain, &device);
+-            hr = IDirect3DDevice9_StretchRect(device, surface, NULL, backbuffer, NULL, D3DTEXF_POINT);
++            if (FAILED(IDirect3DSurface9_GetDesc(surface, &src_desc))
++                    || FAILED(IDirect3DSurface9_GetDesc(backbuffer, &dst_desc))
++                    || dst_desc.Width > src_desc.Width || dst_desc.Height > src_desc.Height
++                    || (dst_desc.Width == src_desc.Width && dst_desc.Height == src_desc.Height)
++                    || FAILED(hr = IDirect3DDevice9_StretchRect(device, surface, NULL, backbuffer, NULL, D3DTEXF_LINEAR)))
++                hr = IDirect3DDevice9_StretchRect(device, surface, NULL, backbuffer, NULL, D3DTEXF_POINT);
+             if (FAILED(hr))
+diff --git a/dlls/mfmediaengine/main.c b/dlls/mfmediaengine/main.c
+--- a/dlls/mfmediaengine/main.c
++++ b/dlls/mfmediaengine/main.c
+@@ -196,5 +196,5 @@ struct media_engine
+             ID3D11Texture2D *source;
+             ID3D11ShaderResourceView *srv;
+-            ID3D11SamplerState *sampler;
++            ID3D11SamplerState *sampler, *linear_sampler;
+             ID3D11InputLayout *input_layout;
+             ID3D11VertexShader *vs;
+@@ -249,4 +249,6 @@ static void media_engine_release_video_frame_resources(struct media_engine *engi
+     if (engine->video_frame.d3d11.sampler)
+         ID3D11SamplerState_Release(engine->video_frame.d3d11.sampler);
++    if (engine->video_frame.d3d11.linear_sampler)
++        ID3D11SamplerState_Release(engine->video_frame.d3d11.linear_sampler);
+     if (engine->video_frame.d3d11.input_layout)
+         ID3D11InputLayout_Release(engine->video_frame.d3d11.input_layout);
+@@ -450,4 +452,9 @@ static HRESULT media_engine_create_d3d11_video_frame_resources(struct media_engi
+     }
+
++    /* Keep the point sampler available if the optional linear sampler cannot be created. */
++    sampler_desc.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
++    if (FAILED(ID3D11Device_CreateSamplerState(device, &sampler_desc, &engine->video_frame.d3d11.linear_sampler)))
++        engine->video_frame.d3d11.linear_sampler = NULL;
++
+     /* Input layout */
+     if (FAILED(hr = ID3D11Device_CreateInputLayout(device, layout_desc, ARRAY_SIZE(layout_desc), vs_code, sizeof(vs_code),
+@@ -2569,5 +2576,6 @@ static void set_rect(struct rect *rect, float left, float top, float right, floa
+ }
+
+-static void media_engine_adjust_destination_for_ratio(const struct media_engine *engine,
++/* Return whether the aspect-corrected destination downscales the source crop. */
++static BOOL media_engine_adjust_destination_for_ratio(const struct media_engine *engine,
+         struct rect *src_n, struct rect *dst)
+ {
+@@ -2602,4 +2610,9 @@ static void media_engine_adjust_destination_for_ratio(const struct media_engine
+         dst->right = dst->left + scaled_width;
+     }
++
++    dst_width = dst->right - dst->left;
++    dst_height = dst->bottom - dst->top;
++    return dst_width > 0.0f && dst_height > 0.0f && dst_width <= src_width && dst_height <= src_height
++            && (dst_width < src_width || dst_height < src_height);
+ }
+
+@@ -2772,4 +2785,5 @@ static HRESULT media_engine_transfer_to_d3d11_texture(struct media_engine *engin
+     ID3D11DeviceContext *context;
+     ID3D11RenderTargetView *rtv;
++    ID3D11SamplerState *sampler;
+     unsigned int stride, offset;
+     D3D11_TEXTURE2D_DESC desc;
+@@ -2851,5 +2865,7 @@ static HRESULT media_engine_transfer_to_d3d11_texture(struct media_engine *engin
+         set_rect(&src, 0.0f, 0.0f, 1.0f, 1.0f);
+
+-    media_engine_adjust_destination_for_ratio(engine, &src, &dst);
++    sampler = engine->video_frame.d3d11.sampler;
++    if (media_engine_adjust_destination_for_ratio(engine, &src, &dst) && engine->video_frame.d3d11.linear_sampler)
++        sampler = engine->video_frame.d3d11.linear_sampler;
+
+     if (memcmp(quad, engine->video_frame.d3d11.quad, sizeof(quad)))
+@@ -2901,5 +2917,5 @@ static HRESULT media_engine_transfer_to_d3d11_texture(struct media_engine *engin
+     ID3D11DeviceContext_PSSetShaderResources(context, 0, 1, &engine->video_frame.d3d11.srv);
+     ID3D11DeviceContext_PSSetConstantBuffers(context, 0, 1, &engine->video_frame.d3d11.ps_cb);
+-    ID3D11DeviceContext_PSSetSamplers(context, 0, 1, &engine->video_frame.d3d11.sampler);
++    ID3D11DeviceContext_PSSetSamplers(context, 0, 1, &sampler);
+     ID3D11DeviceContext_OMSetRenderTargets(context, 1, &rtv, NULL);
+
+diff --git a/dlls/quartz/vmr9.c b/dlls/quartz/vmr9.c
+--- a/dlls/quartz/vmr9.c
++++ b/dlls/quartz/vmr9.c
+@@ -2352,4 +2352,5 @@ static HRESULT WINAPI VMR9_ImagePresenter_PresentImage(IVMRImagePresenter9 *ifac
+     const RECT src = filter->window.src;
+     IDirect3DSurface9 *backbuffer;
++    D3DSURFACE_DESC src_desc, dst_desc;
+     RECT dst = filter->window.dst;
+     HRESULT hr;
+@@ -2374,5 +2375,12 @@ static HRESULT WINAPI VMR9_ImagePresenter_PresentImage(IVMRImagePresenter9 *ifac
+     }
+
+-    if (FAILED(hr = IDirect3DDevice9_StretchRect(device, info->lpSurf, NULL, backbuffer, NULL, D3DTEXF_POINT)))
++    /* StretchRect copies the full surfaces. Present handles the window rectangles separately. */
++    if (FAILED(IDirect3DSurface9_GetDesc(info->lpSurf, &src_desc))
++            || FAILED(IDirect3DSurface9_GetDesc(backbuffer, &dst_desc))
++            || dst_desc.Width > src_desc.Width || dst_desc.Height > src_desc.Height
++            || (dst_desc.Width == src_desc.Width && dst_desc.Height == src_desc.Height)
++            || FAILED(hr = IDirect3DDevice9_StretchRect(device, info->lpSurf, NULL, backbuffer, NULL, D3DTEXF_LINEAR)))
++        hr = IDirect3DDevice9_StretchRect(device, info->lpSurf, NULL, backbuffer, NULL, D3DTEXF_POINT);
++    if (FAILED(hr))
+         ERR("Failed to blit image, hr %#lx.\n", hr);
+     IDirect3DSurface9_Release(backbuffer);

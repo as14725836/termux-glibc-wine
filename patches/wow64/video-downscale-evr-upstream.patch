@@ -1,0 +1,19 @@
+Subject: Adapt f371a4f to EVR presenters that do not store the StretchRect result
+
+--- a/dlls/evr/presenter.c
++++ b/dlls/evr/presenter.c
+@@ -509,2 +509,3 @@
+     IDirect3DSurface9 *surface, *backbuffer;
++    D3DSURFACE_DESC src_desc, dst_desc;
+     IDirect3DDevice9 *device;
+@@ -524,4 +525,9 @@
+             IDirect3DSwapChain9_GetDevice(presenter->swapchain, &device);
+-            IDirect3DDevice9_StretchRect(device, surface, NULL, backbuffer, NULL, D3DTEXF_POINT);
++            if (FAILED(IDirect3DSurface9_GetDesc(surface, &src_desc))
++                    || FAILED(IDirect3DSurface9_GetDesc(backbuffer, &dst_desc))
++                    || dst_desc.Width > src_desc.Width || dst_desc.Height > src_desc.Height
++                    || (dst_desc.Width == src_desc.Width && dst_desc.Height == src_desc.Height)
++                    || FAILED(IDirect3DDevice9_StretchRect(device, surface, NULL, backbuffer, NULL, D3DTEXF_LINEAR)))
++                IDirect3DDevice9_StretchRect(device, surface, NULL, backbuffer, NULL, D3DTEXF_POINT);
+
+             IDirect3DSwapChain9_Present(presenter->swapchain, NULL, NULL, NULL, NULL, 0);
