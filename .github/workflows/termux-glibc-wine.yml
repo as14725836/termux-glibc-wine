@@ -2948,6 +2948,16 @@ jobs:
             echo "ERROR: Wine media source directory missing: $SRC" >&2; exit 1;
           }
           python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" "$SRC"
+          if [[ "${SAFE_WINE_BRANCH:-}" == staging && "${WINE_VERSION_ACTUAL#wine-}" == 11.23 ]]; then
+            # Include DWProton 7f94b48 and guard the uncached Wine allocator path.
+            patch_file="$GITHUB_WORKSPACE/patches/media-playback/wine-11.23-mf-playback.patch"
+            if ! git -C "$SRC" apply --check --reverse "$patch_file" 2>/dev/null; then
+              git -C "$SRC" apply --check "$patch_file"
+              git -C "$SRC" apply "$patch_file"
+            fi
+            git -C "$SRC" apply --check --reverse "$patch_file"
+            echo 'MF 11.23 verified (7f94b48 refill, allocator retry, late EVR frames)'
+          fi
 
       - name: 应用 winegstreamer 动态视频尺寸修复（9c3f05c，所有构建分支）
         shell: bash
@@ -4381,7 +4391,7 @@ jobs:
         uses: softprops/action-gh-release@v2
 
         if: >
-          github.event_name == 'workflow_dispatch'
+          github.ref != 'refs/heads/test/mf-staging-1123-852' && github.event_name == 'workflow_dispatch'
           &&
           github.event.inputs.build_type == 'wine-wow64'
 
