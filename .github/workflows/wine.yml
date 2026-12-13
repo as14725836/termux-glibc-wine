@@ -377,7 +377,9 @@ jobs:
             python3 \
             python3-distutils \
             python3-setuptools \
-            build-essential
+            build-essential \
+            ccache \
+            zstd
 
       # ============================================================
       # 1. Debian Multiarch
@@ -529,6 +531,19 @@ jobs:
       # ============================================================
       # 4. llvm-mingw
       # ============================================================
+      - name: 缓存 LLVM 工具链下载包
+        uses: actions/cache@v4
+        with:
+          path: /opt/toolchain-downloads
+          key: wine-arm64-toolchains-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.LLVMMINGW_REPO }}-${{ env.LLVMMINGW_DATE }}-${{ env.LLVMMINGW_NAME }}-fex-20250920
+
+      - name: 启用 ARM64 Wine 编译缓存
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: wine-arm64-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.wine_branch }}-${{ env.LLVMMINGW_REPO }}-${{ env.LLVMMINGW_NAME }}
+          max-size: 5G
+          append-timestamp: true
+
       - name: 安装 llvm-mingw
         shell: bash
         run: |
@@ -538,14 +553,12 @@ jobs:
 
           cd /opt
 
-          wget \
-            -q \
-            --show-progress \
-            "https://github.com/${LLVMMINGW_REPO}/releases/download/${LLVMMINGW_DATE}/${LLVMMINGW_NAME}.tar.xz"
-
-          tar -xJf "${LLVMMINGW_NAME}.tar.xz"
-
-          rm -f "${LLVMMINGW_NAME}.tar.xz"
+          mkdir -p /opt/toolchain-downloads
+          ARCHIVE="/opt/toolchain-downloads/wine-${LLVMMINGW_NAME}.tar.xz"
+          if [ ! -s "$ARCHIVE" ]; then
+            curl -fSL --retry 3 -o "$ARCHIVE" "https://github.com/${LLVMMINGW_REPO}/releases/download/${LLVMMINGW_DATE}/${LLVMMINGW_NAME}.tar.xz"
+          fi
+          tar -xJf "$ARCHIVE"
 
           echo "/opt/${LLVMMINGW_NAME}/bin" >> "$GITHUB_PATH"
 
@@ -557,12 +570,38 @@ jobs:
       # ============================================================
       # 5. Toolchain verification
       # ============================================================
+      - name: 配置编译器缓存入口
+        shell: bash
+        run: |
+          set -euo pipefail
+          ccache --set-config=compiler_check=content
+          ccache --set-config=compression=true
+          ccache --zero-stats
+          CACHE_BIN="${RUNNER_TEMP}/wine-arm64-ccache-bin"
+          mkdir -p "$CACHE_BIN"
+          # 固定真实路径，防止工具链 PATH 前置后绕过缓存或递归。
+          for compiler in gcc g++ clang clang++ aarch64-linux-gnu-gcc aarch64-linux-gnu-g++; do
+            REAL_COMPILER="$(command -v "$compiler")"
+            printf '#!/bin/sh\nexec /usr/bin/ccache "%s" "$@"\n' "$REAL_COMPILER" > "$CACHE_BIN/$compiler"
+            chmod +x "$CACHE_BIN/$compiler"
+          done
+          for REAL_COMPILER in /opt/"${LLVMMINGW_NAME}"/bin/*-w64-mingw32-clang /opt/"${LLVMMINGW_NAME}"/bin/*-w64-mingw32-clang++; do
+            [ -x "$REAL_COMPILER" ] || continue
+            compiler="$(basename "$REAL_COMPILER")"
+            printf '#!/bin/sh\nexec /usr/bin/ccache "%s" "$@"\n' "$REAL_COMPILER" > "$CACHE_BIN/$compiler"
+            chmod +x "$CACHE_BIN/$compiler"
+          done
+          echo "WINE_CCACHE_BIN=$CACHE_BIN" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=/opt" >> "$GITHUB_ENV"
+          echo "$CACHE_BIN" >> "$GITHUB_PATH"
+          ccache --show-config
+
       - name: 验证交叉工具链
         shell: bash
         run: |
           set -eux
 
-          export PATH="/opt/${LLVMMINGW_NAME}/bin:$PATH"
+          export PATH="${WINE_CCACHE_BIN}:/opt/${LLVMMINGW_NAME}/bin:$PATH"
 
           command -v clang
           command -v clang++
@@ -596,10 +635,11 @@ jobs:
 
           if [ ! -d "${FEX_LLVMMINGW_DIR}" ]; then
             cd /opt
-            wget -q --show-progress \
-              "https://github.com/bylaws/llvm-mingw/releases/download/${FEX_LLVMMINGW_TAG}/${FEX_LLVMMINGW_NAME}.tar.xz"
-            tar -xJf "${FEX_LLVMMINGW_NAME}.tar.xz"
-            rm -f "${FEX_LLVMMINGW_NAME}.tar.xz"
+            ARCHIVE="/opt/toolchain-downloads/fex-${FEX_LLVMMINGW_NAME}.tar.xz"
+            if [ ! -s "$ARCHIVE" ]; then
+              curl -fSL --retry 3 -o "$ARCHIVE" "https://github.com/bylaws/llvm-mingw/releases/download/${FEX_LLVMMINGW_TAG}/${FEX_LLVMMINGW_NAME}.tar.xz"
+            fi
+            tar -xJf "$ARCHIVE"
           fi
 
           export PATH="${FEX_LLVMMINGW_DIR}/bin:${PATH}"
@@ -654,6 +694,8 @@ jobs:
 
           cmake \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=/usr/bin/ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=/usr/bin/ccache \
             -DCMAKE_TOOLCHAIN_FILE=../Data/CMake/toolchain_mingw.cmake \
             -DENABLE_LTO=False \
             -DENABLE_ASSERTIONS=False \
@@ -689,6 +731,8 @@ jobs:
 
           cmake \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=/usr/bin/ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=/usr/bin/ccache \
             -DCMAKE_TOOLCHAIN_FILE=../Data/CMake/toolchain_mingw.cmake \
             -DENABLE_LTO=False \
             -DENABLE_ASSERTIONS=False \
@@ -2502,7 +2546,7 @@ jobs:
 
           cd native
 
-          export PATH="/opt/${LLVMMINGW_NAME}/bin:${PATH}"
+          export PATH="${WINE_CCACHE_BIN}:/opt/${LLVMMINGW_NAME}/bin:${PATH}"
 
           export CC="gcc"
           export CXX="g++"
@@ -2741,6 +2785,12 @@ jobs:
       # ============================================================
       # 18.9 GStreamer decoders sysroot（用 1.29.2 替换 apt 的 1.22.0）
       # ============================================================
+      - name: 缓存 GStreamer 下载包
+        uses: actions/cache@v4
+        with:
+          path: /tmp/gst-decoders.tar.gz
+          key: wine-arm64-gst-v1-${{ vars.GST_DECODERS_REPO || 'as14725836/termux-glibc-GStreamer' }}-${{ vars.GST_DECODERS_VERSION || '1.29.2' }}
+
       - name: 安装 GStreamer decoders sysroot
         shell: bash
         env:
@@ -2754,8 +2804,9 @@ jobs:
           mkdir -p "${DEST}"
           echo "GStreamer decoders: ${GST_REPO} @ ${GST_TAG}"
           ASSET_URL="https://github.com/${GST_REPO}/releases/download/${GST_TAG}/${ASSET}"
-          curl -fSL --retry 5 --retry-all-errors --max-time 900 \
-            -o /tmp/gst-decoders.tar.gz "${ASSET_URL}"
+          if [ ! -s /tmp/gst-decoders.tar.gz ]; then
+            curl -fSL --retry 5 --retry-all-errors --max-time 900 -o /tmp/gst-decoders.tar.gz "${ASSET_URL}"
+          fi
           tar -tzf /tmp/gst-decoders.tar.gz >/dev/null
 
           tar -xzf /tmp/gst-decoders.tar.gz -C "${DEST}" --strip-components=1   # 去掉 'glibc/' 顶层
@@ -2807,7 +2858,7 @@ jobs:
 
           cd build-arm64
 
-          export PATH="/opt/${LLVMMINGW_NAME}/bin:${PATH}"
+          export PATH="${WINE_CCACHE_BIN}:/opt/${LLVMMINGW_NAME}/bin:${PATH}"
 
           export CC="clang --target=aarch64-linux-gnu"
           export CXX="clang++ --target=aarch64-linux-gnu"
@@ -3964,6 +4015,7 @@ jobs:
             *) echo "FATAL: BUILD_NAME=${BUILD_NAME} 不含 VER_SAFE=${VER_SAFE}"; exit 1 ;;
           esac
 
+          export XZ_OPT="-T0 -6"
           tar \
             -cJf \
             "${BUILD_NAME}.tar.xz" \
@@ -4052,6 +4104,7 @@ jobs:
             wine-package/BUILD_INFO.txt
             wine-package/RUNTIME_DEPS.txt
           retention-days: 30
+          compression-level: 0
 
       # ============================================================
       # 31. GitHub Release（tag / name / files / body 全部走权威变量）
@@ -4134,3 +4187,11 @@ jobs:
             ${{ github.workspace }}/checksums.txt
             ${{ github.workspace }}/wine-package/BUILD_INFO.txt
             ${{ github.workspace }}/wine-package/RUNTIME_DEPS.txt
+
+      - name: 本次编译缓存统计
+        if: always()
+        shell: bash
+        run: |
+          if command -v ccache >/dev/null 2>&1; then
+            ccache --show-stats --verbose
+          fi
