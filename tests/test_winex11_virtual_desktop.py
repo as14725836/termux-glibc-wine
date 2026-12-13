@@ -35,8 +35,20 @@ class VirtualDesktopTest(unittest.TestCase):
         for source in (DESKTOP, legacy, DESKTOP.replace('TRUE', 'host_primary_rect.right')):
             result, status = vd.patch_desktop(source, proton=True)
             self.assertEqual(status, 'injected')
-            self.assertLess(result.index(guard), result.index('XGetGeometry'))
+            self.assertEqual(result.strip(), vd.WINDOWED)
             self.assertEqual(vd.patch_desktop(result, proton=True), (result, 'already'))
+
+    def test_dwproton_primary_monitor(self):
+        source = vd.MONITOR_DECL + '\nvoid X11DRV_init_desktop(void)\n{\n' + vd.MONITOR_INIT + '\n}\n' + DESKTOP
+        result, status = vd.patch_desktop(source, True, True)
+        self.assertEqual(status, 'injected')
+        self.assertNotIn('host_monitor_rects', result)
+        self.assertIn('host_primary_rect = get_host_primary_monitor_rect();', result)
+        self.assertIn('NtUserGetPrimaryMonitorRect()', result)
+        self.assertEqual(vd.patch_desktop(result, True), (result, 'already'))
+        old = result.replace(vd.PRIMARY_FULLSCREEN, vd.WINDOWED)
+        self.assertEqual(vd.patch_desktop(old, True), (result, 'injected'))
+        self.assertIn(vd.MONITOR_DECL, vd.patch_desktop(source, True, False)[0])
 
     def test_decorations_are_scoped_to_desktop(self):
         other = '/* MWM_FUNC_MINIMIZE | MWM_FUNC_MAXIMIZE | MWM_FUNC_CLOSE */\n'

@@ -5,9 +5,8 @@
 Ported from as14725836/wine:
 
 1. 7cc6cb88 "winex11: restore decorated virtual desktop window"
-   - --proton always keeps the outer virtual desktop windowed and decorated,
-     including when its requested dimensions equal the host screen. Ordinary
-     game windows continue to use their own fullscreen handling.
+   - --proton follows DWProton ffbff07c on trees with primary monitor support.
+     Other layouts keep the virtual desktop windowed.
    - the desktop window asks the window manager for maximize/resize functions
      and for the matching decorations.
    - the desktop window keeps a neutral WM_CLASS instead of the Steam Proton
@@ -52,12 +51,24 @@ FULLSCREEN_NEW = """BOOL is_desktop_fullscreen(void)
 
     return width == root_width && height == root_height;
 }"""
-PROTON_GUARD = """    /* termux_winex11_vd: Proton virtual desktops must remain windowed even when
-     * their dimensions match the X screen.  Do not depend on runtime desktop
-     * detection here: the outer desktop window itself is always a decorated window. */
+PRIMARY_FULLSCREEN = """BOOL is_desktop_fullscreen(void)
+{
+    RECT primary_rect = NtUserGetPrimaryMonitorRect();
+    return (primary_rect.right - primary_rect.left == host_primary_rect.right - host_primary_rect.left &&
+            primary_rect.bottom - primary_rect.top == host_primary_rect.bottom - host_primary_rect.top);
+}"""
+MONITOR_DECL = """static RECT *host_monitor_rects;
+static int host_monitor_rect_count;"""
+MONITOR_INIT = r"""    if (host_monitor_rects) free( host_monitor_rects );
+    if (!get_host_monitor_rects( &host_monitor_rects, &host_monitor_rect_count ))
+        ERR("Failed to get host monitor rectangle.\n");"""
+PRIMARY_DECL = "static RECT host_primary_rect;"
+PRIMARY_INIT = "    host_primary_rect = get_host_primary_monitor_rect();"
+WINDOWED = """BOOL is_desktop_fullscreen(void)
+{
+    /* termux_winex11_vd: fallback for trees without primary monitor support. */
     return FALSE;
-"""
-
+}"""
 MWM_RE = re.compile(
     r"mwm_hints\.functions[ \t]*=[ \t]*MWM_FUNC_MOVE \| MWM_FUNC_MINIMIZE \| MWM_FUNC_CLOSE;\n"
     r"[ \t]*if \(is_desktop_fullscreen\(\)\)\n"
@@ -114,7 +125,7 @@ def braces_ok(text):
     return text.count("{") == text.count("}") and text.count("(") == text.count(")")
 
 
-def patch_desktop(text, proton=False):
+def patch_desktop(text, proton=False, primary_available=False):
     """Upgrade earlier geometry-only patches, including prepatched Proton trees."""
     matches = list(re.finditer(r"(?m)^BOOL\s+is_desktop_fullscreen\s*\(\s*(?:void)?\s*\)\s*\{", text))
     if len(matches) != 1:
@@ -127,7 +138,17 @@ def patch_desktop(text, proton=False):
     body = text[start:end]
     if not proton and (MARK in body or "host_primary_rect" in body):
         return text, "already"
-    replacement = FULLSCREEN_NEW % (PROTON_GUARD if proton else "")
+    replacement = FULLSCREEN_NEW % ""
+    if proton:
+        replacement = WINDOWED
+        if PRIMARY_DECL in text and PRIMARY_INIT.strip() in text:
+            replacement = PRIMARY_FULLSCREEN
+        elif primary_available and text.count(MONITOR_DECL) == text.count(MONITOR_INIT) == 1:
+            # Only remove the array when all remaining uses belong to this function.
+            candidate = text[:start] + PRIMARY_FULLSCREEN + text[end:]
+            candidate = candidate.replace(MONITOR_DECL, PRIMARY_DECL).replace(MONITOR_INIT, PRIMARY_INIT)
+            if not re.search(r"\bhost_monitor_rect(?:s|_count)\b", candidate):
+                return candidate, "injected"
     if body == replacement:
         return text, "already"
     return text[:start] + replacement + text[end:], "injected"
@@ -397,13 +418,15 @@ def run(root, rel, func):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", nargs="?", default=os.getcwd())
-    parser.add_argument("--proton", action="store_true", help="Require a decorated, windowed virtual desktop")
+    parser.add_argument("--proton", action="store_true", help="Apply Proton virtual desktop policy")
     args = parser.parse_args()
     root = args.root
+    header = os.path.join(root, "dlls", "winex11.drv", "x11drv.h")
+    primary_available = os.path.isfile(header) and "get_host_primary_monitor_rect(" in read(header)
     decoration_errors = []
     results = []
     for rel, func, label in (
-        (os.path.join("dlls", "winex11.drv", "desktop.c"), lambda text: patch_desktop(text, args.proton), "desktop"),
+        (os.path.join("dlls", "winex11.drv", "desktop.c"), lambda text: patch_desktop(text, args.proton, primary_available), "desktop"),
         (os.path.join("dlls", "winex11.drv", "window.c"), patch_window, "window"),
         (os.path.join("dlls", "winex11.drv", "mouse.c"), patch_mouse, "mouse"),
     ):
@@ -422,7 +445,7 @@ def main():
         print("ERROR: missing Proton desktop fixes: " + ", ".join(decoration_errors), file=sys.stderr)
         return 1
     if args.proton:
-        print("Proton X11: decorated virtual desktop, including host-size resolutions")
+        print("Proton X11: virtual desktop policy and decorations checked")
     if all(s in ("skip", "no-match") for s in results):
         print("no-match")
         return 2
