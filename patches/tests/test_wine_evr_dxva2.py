@@ -7,6 +7,7 @@ shim and dumps the converted pixels, which are compared against the reference
 integer maths below.
 """
 
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -166,6 +167,80 @@ class TestPatchScript(unittest.TestCase):
             result = subprocess.run(["python3", str(PATCH), tmp], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0)
         self.assertIn("跳过", result.stderr + result.stdout)
+
+
+class TestDownscale(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.file = self.root / "dlls/dxva2/main.c"
+        self.file.parent.mkdir(parents=True)
+        evr = runpy.run_path(str(PATCH))
+        self.file.write_text(evr["sub"](evr["DVXA_HELPER"] + "\n\n" + evr["DVXA_BLT_NEW"] + "\n"))
+        self.command = ["bash", PATCH.with_name("apply_dxva2_downscale.sh"), self.root]
+
+    def apply_filter(self):
+        subprocess.run(self.command, check=True, stdout=subprocess.PIPE)
+        return self.file.read_text()
+
+    def test_both_copy_paths_and_reapplication(self):
+        text = self.apply_filter()
+        self.assertEqual(text.count("static HRESULT video_processor_stretch_rect("), 1)
+        self.assertIn("video_processor_stretch_rect(device, tmp, &convert_rect, dst, dst_rect)", text)
+        self.assertIn("video_processor_stretch_rect(device, samples[i].SrcSurface, &samples[i].SrcRect,", text)
+        self.assertEqual(self.apply_filter(), text)
+
+    def test_mismatch_leaves_source_intact(self):
+        text = self.file.read_text().replace("Failed to copy sample", "Different anchor")
+        self.file.write_text(text)
+        self.assertNotEqual(subprocess.run(self.command, capture_output=True).returncode, 0)
+        self.assertEqual(self.file.read_text(), text)
+
+    @unittest.skipUnless(shutil.which("cc"), "a C compiler is required")
+    def test_filter_choice_and_hresult(self):
+        text = self.apply_filter()
+        helper = text[text.index("static HRESULT video_processor_stretch_rect("):
+                      text.index("static HRESULT video_processor_convert_copy(")]
+        source = self.root / "filter.c"
+        binary = self.root / "filter"
+        source.write_text(r"""
+#include <assert.h>
+typedef int LONG, HRESULT, IDirect3DDevice9, IDirect3DSurface9;
+typedef struct { LONG left, top, right, bottom; } RECT;
+enum { D3DTEXF_POINT = 1, D3DTEXF_LINEAR = 2 };
+#define SUCCEEDED(hr) ((hr) >= 0)
+static int calls, linear_hr;
+static HRESULT IDirect3DDevice9_StretchRect(IDirect3DDevice9 *dev, IDirect3DSurface9 *src,
+        const RECT *s, IDirect3DSurface9 *dst, const RECT *d, int filter)
+{
+    calls = 10 * calls + filter;
+    return filter == D3DTEXF_LINEAR ? linear_hr : -2;
+}
+""" + helper + r"""
+static void check(int width, int height, int expected_calls, HRESULT expected_hr)
+{
+    RECT src = {10, 20, 110, 100}, dst = {30, 40, 30 + width, 40 + height};
+    calls = 0;
+    assert(video_processor_stretch_rect(0, 0, &src, 0, &dst) == expected_hr);
+    assert(calls == expected_calls);
+}
+int main(void)
+{
+    linear_hr = 7;
+    check(50, 40, 2, 7);
+    check(100, 40, 2, 7);
+    check(50, 80, 2, 7);
+    check(100, 80, 1, -2);
+    check(200, 160, 1, -2);
+    check(50, 160, 1, -2);
+    check(200, 40, 1, -2);
+    linear_hr = -1;
+    check(50, 40, 21, -2);
+}
+""")
+        subprocess.run(["cc", "-std=c11", "-Wall", "-Werror", source, "-o", binary], check=True)
+        subprocess.run([binary], check=True)
 
 
 if __name__ == "__main__":

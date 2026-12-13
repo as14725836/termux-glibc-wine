@@ -1267,6 +1267,8 @@ jobs:
           # MFT_MESSAGE_NOTIFY_START_OF_STREAM、RepaintVideo 返回 E_NOTIMPL、
           # dxva2 缺 YUV->RGB32 转换）。脚本幂等，锚点不匹配只打印不阻断。
           python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_evr_dxva2.py" .. || echo "WARN: evr-dxva2 inject"
+          # 0cf0d55 依赖上一步生成的转换函数，同时支持已有 EVR 修复的源码。
+          bash "${GITHUB_WORKSPACE}/patches/wow64/apply_dxva2_downscale.sh" .. || exit 1
           # MF 视频渲染器样例分配兜底：MF 会话（ASF/WMV）黑屏有声音时，
           # dlls/evr/sample.c 用 D3DPOOL_DEFAULT 建 I420/NV12 表面失败（D3DERR_INVALIDCALL），
           # 输出节点加不进会话。脚本改为 DEFAULT -> SYSTEMMEM -> 2D 缓冲逐级回退，幂等。
@@ -3913,6 +3915,8 @@ jobs:
           # MFT_MESSAGE_NOTIFY_START_OF_STREAM、RepaintVideo 返回 E_NOTIMPL、
           # dxva2 缺 YUV->RGB32 转换）。脚本幂等，锚点不匹配只打印不阻断。
           python3 "${GITHUB_WORKSPACE}/patches/wow64/fix_evr_dxva2.py" .. || echo "WARN: evr-dxva2 inject"
+          # 0cf0d55 依赖上一步生成的转换函数，同时支持已有 EVR 修复的源码。
+          bash "${GITHUB_WORKSPACE}/patches/wow64/apply_dxva2_downscale.sh" .. || exit 1
           # MF 视频渲染器样例分配兜底：MF 会话（ASF/WMV）黑屏有声音时，
           # dlls/evr/sample.c 用 D3DPOOL_DEFAULT 建 I420/NV12 表面失败（D3DERR_INVALIDCALL），
           # 输出节点加不进会话。脚本改为 DEFAULT -> SYSTEMMEM -> 2D 缓冲逐级回退，幂等。
