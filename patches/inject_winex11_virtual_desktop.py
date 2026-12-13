@@ -5,10 +5,9 @@
 Ported from as14725836/wine:
 
 1. 7cc6cb88 "winex11: restore decorated virtual desktop window"
-   - --proton keeps the outer virtual desktop decorated even at the host
-     resolution. A requested desktop size does not imply fullscreen. Other
-     builds retain the host-size check. Ordinary game windows use their own
-     fullscreen handling.
+   - --proton always keeps the outer virtual desktop windowed and decorated,
+     including when its requested dimensions equal the host screen. Ordinary
+     game windows continue to use their own fullscreen handling.
    - the desktop window asks the window manager for maximize/resize functions
      and for the matching decorations.
    - the desktop window keeps a neutral WM_CLASS instead of the Steam Proton
@@ -53,9 +52,10 @@ FULLSCREEN_NEW = """BOOL is_desktop_fullscreen(void)
 
     return width == root_width && height == root_height;
 }"""
-PROTON_GUARD = """    /* A virtual desktop's client area can be as large as the X screen.
-     * Never request fullscreen or drop decorations based on its size. */
-    if (is_virtual_desktop()) return FALSE;
+PROTON_GUARD = """    /* termux_winex11_vd: Proton virtual desktops must remain windowed even when
+     * their dimensions match the X screen.  Do not depend on runtime desktop
+     * detection here: the outer desktop window itself is always a decorated window. */
+    return FALSE;
 """
 
 MWM_RE = re.compile(
