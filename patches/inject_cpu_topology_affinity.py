@@ -219,7 +219,10 @@ def patch_fallback(text):
     """Apply the legacy sysfs topology remapping; return (text, status)."""
     if FALLBACK_ANCHOR not in text:
         return text, "no-match"
-    if "    init_cpu_model();\n" not in text:
+    # Wine 10.0-10.8 initializes both counts before get_cpuinfo().
+    combined = "    peb->NumberOfProcessors = cpu_info.MaximumProcessors = num;\n"
+    early_layout = combined + "    get_cpuinfo( &cpu_info );" in text
+    if not early_layout and "    init_cpu_model();\n" not in text:
         return text, "no-match"
 
     out = text.replace(FALLBACK_ANCHOR, FALLBACK_ANCHOR + FALLBACK_HELPER + "\n", 1)
@@ -246,6 +249,10 @@ def patch_fallback(text):
         if old_assign not in out:
             return text, "no-match"
         out = out.replace(old_assign, new_assign, 1)
+    elif early_layout:
+        if out.count(combined) != 1:
+            return text, "no-match"
+        out = out.replace(combined, combined.replace("= num;", "= termux_cpu_topology_cpu_count( num );"), 1)
     else:
         old_assign = "    peb->NumberOfProcessors = num;\n"
         new_assign = "    peb->NumberOfProcessors = termux_cpu_topology_cpu_count( num );\n"
