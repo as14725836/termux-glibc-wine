@@ -5,9 +5,10 @@
 Ported from as14725836/wine:
 
 1. 7cc6cb88 "winex11: restore decorated virtual desktop window"
-   - is_desktop_fullscreen() compares the desktop window with the host X screen
-     instead of comparing against every monitor rect, so a 1920x1080 desktop on
-     a 1080p host is no longer treated as exclusive fullscreen by accident.
+   - --proton keeps the outer virtual desktop decorated even at the host
+     resolution. A requested desktop size does not imply fullscreen. Other
+     builds retain the host-size check. Ordinary game windows use their own
+     fullscreen handling.
    - the desktop window asks the window manager for maximize/resize functions
      and for the matching decorations.
    - the desktop window keeps a neutral WM_CLASS instead of the Steam Proton
@@ -25,9 +26,9 @@ Ported from as14725836/wine:
 
 Both the Proton 9 layout (X11DRV_init_desktop(win), no xinput2_rawinput) and the
 Proton 10/11 layout are supported.  The script is anchor based and idempotent:
-every changed hunk carries a "termux_winex11_vd" marker and is skipped when the
-marker is already present.
+Proton builds upgrade earlier geometry-only desktop patches in place.
 """
+import argparse
 import io
 import os
 import re
@@ -37,24 +38,24 @@ MARK = "termux_winex11_vd"
 
 FULLSCREEN_NEW = """BOOL is_desktop_fullscreen(void)
 {
-    /* termux_winex11_vd: compare the desktop window with the host X screen instead of
-     * guessing from the monitor list.  A 1920x1080 virtual desktop on a 1080p host kept
-     * matching a monitor rect, so it was classified as fullscreen, lost its WM
-     * decorations and let the WM force the window borderless. */
+    /* termux_winex11_vd: compare against the host screen for native desktops. */
     Display *display = thread_display();
     Window root;
     int x, y, rx, ry;
     unsigned int width, height, border, depth, root_width, root_height, root_border, root_depth;
 
     if (!display) return FALSE;
-    if (!XGetGeometry( display, root_window, &root, &x, &y, &width, &height, &border, &depth ))
+%s    if (!XGetGeometry( display, root_window, &root, &x, &y, &width, &height, &border, &depth ))
         return FALSE;
     if (!XGetGeometry( display, DefaultRootWindow( display ), &root, &rx, &ry,
                        &root_width, &root_height, &root_border, &root_depth ))
         return FALSE;
 
     return width == root_width && height == root_height;
-}
+}"""
+PROTON_GUARD = """    /* A virtual desktop's client area can be as large as the X screen.
+     * Never request fullscreen or drop decorations based on its size. */
+    if (is_virtual_desktop()) return FALSE;
 """
 
 MWM_RE = re.compile(
@@ -113,36 +114,51 @@ def braces_ok(text):
     return text.count("{") == text.count("}") and text.count("(") == text.count(")")
 
 
-def patch_desktop(text):
-    """7cc6cb88 part 1: desktop fullscreen detection."""
-    header = "BOOL is_desktop_fullscreen(void)"
-    span = block_span(text, header)
+def patch_desktop(text, proton=False):
+    """Upgrade earlier geometry-only patches, including prepatched Proton trees."""
+    matches = list(re.finditer(r"(?m)^BOOL\s+is_desktop_fullscreen\s*\(\s*(?:void)?\s*\)\s*\{", text))
+    if len(matches) != 1:
+        return text, "no-match"
+    match = matches[0]
+    span = block_span(text[match.start():], match.group())
     if span is None:
         return text, "no-match"
-    start, end = span
-    if MARK in text[start:end] or "host_primary_rect" in text[start:end]:
+    start, end = match.start(), match.start() + span[1]
+    body = text[start:end]
+    if not proton and (MARK in body or "host_primary_rect" in body):
         return text, "already"
-    out = text[:start] + FULLSCREEN_NEW + text[end:]
-    return out, "injected"
+    replacement = FULLSCREEN_NEW % (PROTON_GUARD if proton else "")
+    if body == replacement:
+        return text, "already"
+    return text[:start] + replacement + text[end:], "injected"
 
 
 def patch_mwm_hints(text):
-    """7cc6cb88 part 2: decorations and functions for the desktop window."""
-    if "MWM_FUNC_MINIMIZE | MWM_FUNC_MAXIMIZE | MWM_FUNC_CLOSE" in text:
+    """Check the desktop branch only. Other windows can have identical flags."""
+    span = block_span(text, "static void set_mwm_hints(")
+    if not span:
+        return text, "no-match"
+    start, end = span
+    func = text[start:end]
+    desktop = block_span(func, "if (data->hwnd == NtUserGetDesktopWindow())")
+    if not desktop:
+        return text, "no-match"
+    left, right = desktop
+    body = func[left:right]
+    # Accept existing copies even when a downstream tree reformatted the code.
+    def compact(source):
+        return re.sub(r"/\*.*?\*/|//[^\n]*|\s+", "", source, flags=re.S)
+
+    if compact(MWM_NEW) in compact(body):
         return text, "already"
-    new, count = MWM_RE.subn(lambda m: MWM_NEW, text, count=1)
+    new, count = MWM_RE.subn(lambda m: MWM_NEW, body, count=1)
     if not count:
         return text, "no-match"
-    return new, "injected"
+    return text[:start + left] + new + text[start + right:], "injected"
 
 
 def patch_class_hints(text):
     """7cc6cb88 part 3: neutral WM_CLASS for the desktop window."""
-    if "termux_winex11_vd: keep a neutral WM_CLASS" in text:
-        return text, "already"
-    if "The virtual desktop is a normal managed window" in text:
-        # the wine tree already carries the 7cc6cb88 hunk
-        return text, "already"
     if "steam_proton" not in text:
         # trees that keep the plain process_name WM_CLASS never hit the Proton WM
         # rules that force game windows borderless, nothing to do here
@@ -153,6 +169,11 @@ def patch_class_hints(text):
     j = text.find("XSetClassHint( display, window, class_hints );", i)
     if j < 0:
         return text, "no-match"
+    existing = block_span(text[i:j], "if (window == root_window)")
+    if existing:
+        branch = text[i:j][slice(*existing)]
+        if '"wine"' in branch and '"Wine"' in branch:
+            return text, "already"
     line_start = text.rfind("\n", 0, j) + 1
     prefix = text[line_start:j]
     indent = prefix[: len(prefix) - len(prefix.lstrip(" "))]
@@ -300,13 +321,11 @@ def patch_window(text):
     ):
         out, st = func(out)
         statuses.append(name + ":" + st)
+    if any(s.endswith(":no-match") for s in statuses):
+        return out, "partial", statuses
     if any(s.endswith(":injected") for s in statuses):
         return out, "injected", statuses
-    if all(s.endswith(":already") or s.endswith(":skip") for s in statuses):
-        return out, "already", statuses
-    if all(s.endswith(":no-match") for s in statuses):
-        return out, "no-match", statuses
-    return out, "partial", statuses
+    return out, "already", statuses
 
 
 def patch_mouse(text):
@@ -376,34 +395,42 @@ def run(root, rel, func):
 
 
 def main():
-    root = sys.argv[1] if len(sys.argv) > 1 else os.getcwd()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", nargs="?", default=os.getcwd())
+    parser.add_argument("--proton", action="store_true", help="Require a decorated, windowed virtual desktop")
+    args = parser.parse_args()
+    root = args.root
+    decoration_errors = []
     results = []
     for rel, func, label in (
-        (os.path.join("dlls", "winex11.drv", "desktop.c"), patch_desktop, "desktop"),
+        (os.path.join("dlls", "winex11.drv", "desktop.c"), lambda text: patch_desktop(text, args.proton), "desktop"),
         (os.path.join("dlls", "winex11.drv", "window.c"), patch_window, "window"),
         (os.path.join("dlls", "winex11.drv", "mouse.c"), patch_mouse, "mouse"),
     ):
         status, details, path = run(root, rel, func)
+        if label == "desktop" and status not in ("injected", "already"):
+            decoration_errors.append("desktop fullscreen policy")
+        if label == "window" and (not details or "mwm:no-match" in details or "class:no-match" in details):
+            decoration_errors.append("desktop MWM hints or WM_CLASS")
         results.append(status)
         line = "%s: %s" % (label, status)
         if details:
             line += " (" + ", ".join(details) + ")"
         print(line)
 
-    if all(s == "skip" for s in results):
+    if args.proton and decoration_errors:
+        print("ERROR: missing Proton desktop fixes: " + ", ".join(decoration_errors), file=sys.stderr)
+        return 1
+    if args.proton:
+        print("Proton X11: decorated virtual desktop, including host-size resolutions")
+    if all(s in ("skip", "no-match") for s in results):
         print("no-match")
         return 2
-    if "injected" in results:
-        print("injected")
-        return 0
-    if "partial" in results:
+    if any(s in ("partial", "no-match", "skip") for s in results):
         print("partial")
-        return 0
-    if all(s in ("already", "skip") for s in results):
-        print("already")
-        return 0
-    print("no-match")
-    return 1
+    else:
+        print("injected" if "injected" in results else "already")
+    return 0
 
 
 if __name__ == "__main__":

@@ -747,17 +747,7 @@ jobs:
           # 注入器按锚点匹配，兼容 Proton 9（X11DRV_init_desktop(win)、无 xinput2_rawinput）
           # 与 Proton 10/11 两种布局，重复执行幂等。
           _inj="$GITHUB_WORKSPACE/patches/inject_winex11_virtual_desktop.py"
-          if [ -f "$_inj" ] && [ -d dlls/winex11.drv ]; then
-            _out="$(python3 "$_inj" "$PWD" 2>&1)" || _out="error"
-            printf '%s\n' "$_out"
-            _res="$(printf '%s\n' "$_out" | tail -n 1)"
-            case "$_res" in
-              injected) echo "OK: winex11 virtual desktop patches injected (proton: $PROTON_BRANCH)" ;;
-              already)  echo "OK(already): winex11 virtual desktop patches present (proton: $PROTON_BRANCH)" ;;
-              partial)  echo "WARN: winex11 virtual desktop patches partially applied (proton: $PROTON_BRANCH): $_out" ;;
-              *)        echo "WARN: winex11 virtual desktop injection skipped (proton: $PROTON_BRANCH): $_out" ;;
-            esac
-          fi
+          python3 "$_inj" --proton "$PWD" || exit 1
           echo "DWPROTON_TERMUX_STATUS=disabled" >> "$GITHUB_ENV"
           echo "DWPROTON_FSYNC_STATUS=unchanged" >> "$GITHUB_ENV"
           echo "DWPROTON_ESYNC_STATUS=unchanged" >> "$GITHUB_ENV"
@@ -3014,21 +3004,8 @@ jobs:
         run: |
           set -e
           _SRC="$(cat /tmp/wine_srcdir.txt 2>/dev/null || echo wine)"
-          cd "$_SRC" 2>/dev/null || { echo "no wine source dir"; exit 0; }
-          _inj="$GITHUB_WORKSPACE/patches/inject_winex11_virtual_desktop.py"
-          if [ ! -f "$_inj" ] || [ ! -d dlls/winex11.drv ]; then
-            echo "WARN: winex11 virtual desktop injector or source tree missing"
-            exit 0
-          fi
-          _out="$(python3 "$_inj" "$PWD" 2>&1)" || _out="error"
-          printf '%s\n' "$_out"
-          _res="$(printf '%s\n' "$_out" | tail -n 1)"
-          case "$_res" in
-            injected) echo "OK: winex11 virtual desktop patches injected (proton-9.0-x86_64)" ;;
-            already)  echo "OK(already): winex11 virtual desktop patches present" ;;
-            partial)  echo "WARN: winex11 virtual desktop patches partially applied: $_out" ;;
-            *)        echo "WARN: winex11 virtual desktop injection skipped: $_out" ;;
-          esac
+          cd "$_SRC" || exit 1
+          python3 "$GITHUB_WORKSPACE/patches/inject_winex11_virtual_desktop.py" --proton "$PWD" || exit 1
 
       - name: 实现 D2D DeviceContext 多线程选项
         shell: bash

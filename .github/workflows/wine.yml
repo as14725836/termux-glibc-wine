@@ -1412,6 +1412,12 @@ jobs:
           set -eux
           cd "${WINE_SOURCE_DIR}/source"
           _inj="${GITHUB_WORKSPACE}/patches/inject_winex11_virtual_desktop.py"
+          case "$BUILD_TYPE" in
+            *proton*|valve-wine)
+              python3 "$_inj" --proton "$PWD" || exit 1
+              exit 0
+              ;;
+          esac
           if [ -f "$_inj" ] && [ -d dlls/winex11.drv ]; then
             _out="$(python3 "$_inj" "$PWD" 2>&1)" || _out="error"
             printf '%s\n' "$_out"
