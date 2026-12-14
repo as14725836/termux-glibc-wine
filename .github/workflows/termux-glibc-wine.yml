@@ -835,6 +835,9 @@ jobs:
               ;;
             *) echo "ERROR: DDraw GDI 修复注入失败: $_res" >&2; exit 1 ;;
           esac
+          if [ "$_res" != skip ]; then
+            python3 "$GITHUB_WORKSPACE/patches/apply_ddraw_gdi_overlay.py" "$SRC"
+          fi
       - name: 应用 Siglus WMP 视频播放补丁（版本自适应/幂等）
         shell: bash
         run: |
@@ -2991,6 +2994,9 @@ jobs:
               ;;
             *) echo "ERROR: DDraw GDI 修复注入失败: $_res" >&2; exit 1 ;;
           esac
+          if [ "$_res" != skip ]; then
+            python3 "$GITHUB_WORKSPACE/patches/apply_ddraw_gdi_overlay.py" "$SRC"
+          fi
 
       - name: 实现 D2D DeviceContext 多线程选项
         shell: bash
