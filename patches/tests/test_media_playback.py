@@ -11,6 +11,12 @@ spec.loader.exec_module(media)
 
 class PlaybackTest(unittest.TestCase):
     def test_sar_request_window(self):
+        self.check_request_window(media.SAR_WINDOW)
+
+    def test_clock_sar_request_window(self):
+        self.check_request_window(media.SAR_CLOCK_WINDOW)
+
+    def check_request_window(self, window):
         import shutil
         import subprocess
         import tempfile
@@ -20,16 +26,21 @@ class PlaybackTest(unittest.TestCase):
 #include <assert.h>
 #define SAR_SHUT_DOWN 1
 #define STREAM_STATE_RUNNING 1
+#define MFCLOCK_STATE_RUNNING 2
 #define FAILED(x) ((x) < 0)
 static int calls, fail;
 #define IMFMediaEventQueue_QueueEventParamVar(...) (++calls == fail ? -1 : 0)
-struct audio_renderer { unsigned flags, pending_samples, state, queued_frames, max_frames; };
-""" + media.SAR_WINDOW + """
+struct audio_renderer { unsigned flags, pending_samples, state, clock_state, queued_frames, max_frames; float rate; };
+""" + window + """
 int main(void)
 {
     struct audio_renderer r = {.max_frames = 4800};
     audio_renderer_refill_window(&r);
     assert(!calls);
+    r.clock_state = MFCLOCK_STATE_RUNNING;
+    audio_renderer_refill_window(&r);
+    assert(!calls);
+    r.rate = 1.0f;
     r.state = STREAM_STATE_RUNNING;
     fail = 2;
     audio_renderer_refill_window(&r);
