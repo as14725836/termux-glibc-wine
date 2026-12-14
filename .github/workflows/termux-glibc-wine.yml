@@ -1447,6 +1447,7 @@ jobs:
                 fi
                 patch -p1 --batch --forward --no-backup-if-mismatch < "$_u" >/dev/null 2>&1 && echo "OK: $_up" || echo "SKIP: $_up 失败"
               done
+              python3 "$GITHUB_WORKSPACE/patches/apply_qasf_decoded_types.py" . || exit 1
               _fs=/tmp/wine-termux/inject_fshack_fsr.py
               mkdir -p /tmp/wine-termux
               [ -s "$_fs" ] || curl -fsSL --retry 2 -o "$_fs" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/inject_fshack_fsr.py" \
@@ -3770,6 +3771,7 @@ jobs:
                   echo "SKIP: $_up 应用失败 → 跳过"
                 fi
               done
+              python3 "$GITHUB_WORKSPACE/patches/apply_qasf_decoded_types.py" . || exit 1
               echo "adapted-11.18 self-check: colour.c=$(ls dlls/quartz/colour.c 2>/dev/null || echo MISSING) dns=$(grep -c init_dns_config dlls/ntdll/unix/loader.c 2>/dev/null || echo 0)"
               if find . -name '*.rej' | head -1 | grep -q .; then echo 'WARN: 存在 .rej 文件:'; find . -name '*.rej' | head -5; fi
               # ---- adapted-11.18 end ----
