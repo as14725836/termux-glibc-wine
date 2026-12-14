@@ -781,6 +781,8 @@ jobs:
             echo "ERROR: Wine media source directory missing: $SRC" >&2; exit 1;
           }
           python3 "$GITHUB_WORKSPACE/patches/remove_evr_window_dumps.py" "$SRC"
+          # 7f6cee7b EVR 预缓冲启动顺序，b9564dd0 WineD3D GL 等待上限
+          python3 "$GITHUB_WORKSPACE/patches/apply_evr_gl_wait.py" "$SRC"
           python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" "$SRC"
           python3 "$GITHUB_WORKSPACE/patches/apply_dwproton_timer_decoder.py" "$SRC"
 
@@ -2935,6 +2937,8 @@ jobs:
             echo "ERROR: Wine media source directory missing: $SRC" >&2; exit 1;
           }
           python3 "$GITHUB_WORKSPACE/patches/remove_evr_window_dumps.py" "$SRC"
+          # 7f6cee7b EVR 预缓冲启动顺序，b9564dd0 WineD3D GL 等待上限
+          python3 "$GITHUB_WORKSPACE/patches/apply_evr_gl_wait.py" "$SRC"
           python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" "$SRC"
           python3 "$GITHUB_WORKSPACE/patches/apply_dwproton_timer_decoder.py" "$SRC"
       - name: 应用 winegstreamer 动态视频尺寸修复（9c3f05c，所有构建分支）
