@@ -1144,6 +1144,10 @@ jobs:
           echo "SID NULL guards (final): $_sidres"
           case "$_sidres" in injected|already) ;; *) echo "ERROR: SID NULL guards missing: $_sidres" >&2; exit 1 ;; esac
       - name: 构建 Proton WOW64
+        env:
+          TGW_STEP_ENABLE_TERMUX_ENV_TWEAKS: ${{ vars.ENABLE_TERMUX_ENV_TWEAKS || 'true' }}
+          TGW_STEP_ENABLE_ANTI_DETECT: ${{ vars.ENABLE_ANTI_DETECT || 'true' }}
+          TGW_STEP_ENABLE_REGISTRY_STEALTH: ${{ vars.ENABLE_REGISTRY_STEALTH || 'false' }}
         run: |
           set -e
           export LANG=zh_CN.UTF-8
@@ -1153,7 +1157,7 @@ jobs:
           # winedmo BSF 适配 FFmpeg 8.x ABI（幂等；无该文件自动 SKIP）
           python3 "${GITHUB_WORKSPACE}/patches/fix_winedmo_ffmpeg8.py" . \
             || echo "WARN: winedmo fix skipped"
-          if [ "${{ vars.ENABLE_TERMUX_ENV_TWEAKS || 'true' }}" = "true" ]; then
+          if [ "${TGW_STEP_ENABLE_TERMUX_ENV_TWEAKS}" = "true" ]; then
             echo "=== Termux 环境优化 ==="
             PY=python3
             command -v python3 >/dev/null 2>&1 || PY=python
@@ -1333,8 +1337,8 @@ jobs:
           python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_wineboot_wow64_decouple.py" .. || echo "WARN: wineboot-wow64 decouple inject"
           # 反检测：SMBIOS 指纹 + 注册表根键改名（子脚本幂等，失败不阻断）
           python3 "$GITHUB_WORKSPACE/patches/wow64/apply_stealth.py" .. \
-            "${{ vars.ENABLE_ANTI_DETECT || 'true' }}" \
-            "${{ vars.ENABLE_REGISTRY_STEALTH || 'false' }}" || true
+            "${TGW_STEP_ENABLE_ANTI_DETECT}" \
+            "${TGW_STEP_ENABLE_REGISTRY_STEALTH}" || true
           # 编译优化
           export CCACHE_BASEDIR="$(realpath ..)"
           export CC=gcc
@@ -3614,6 +3618,10 @@ jobs:
           echo "SID NULL guards (final): $_sidres"
           case "$_sidres" in injected|already) ;; *) echo "ERROR: SID NULL guards missing: $_sidres" >&2; exit 1 ;; esac
       - name: 配置并编译 Wine WOW64
+        env:
+          TGW_STEP_APPLY_BOX64_ICACHE_PATCH: ${{ vars.APPLY_BOX64_ICACHE_PATCH || 'true' }}
+          TGW_STEP_ENABLE_ANTI_DETECT: ${{ vars.ENABLE_ANTI_DETECT || 'true' }}
+          TGW_STEP_ENABLE_REGISTRY_STEALTH: ${{ vars.ENABLE_REGISTRY_STEALTH || 'false' }}
         run: |
 
           set -e
@@ -3798,7 +3806,7 @@ jobs:
           #
           # 用内容锚点注入而非 patch -p1：Wine 9/10/11 的 virtual.c 行号
           # 差异极大，但这段骨架逐字相同。
-          if [ "${{ vars.APPLY_BOX64_ICACHE_PATCH || 'true' }}" = "true" ]; then
+          if [ "${TGW_STEP_APPLY_BOX64_ICACHE_PATCH}" = "true" ]; then
 
             echo "=========================================="
             echo "注入 box64 指令缓存失效补丁"
@@ -3821,7 +3829,7 @@ jobs:
             echo "box64 icache 补丁已禁用"
           fi
           # ---- 反检测：SMBIOS / 硬件指纹伪装 ----
-          if [ "${{ vars.ENABLE_ANTI_DETECT || 'true' }}" = "true" ] &&
+          if [ "${TGW_STEP_ENABLE_ANTI_DETECT}" = "true" ] &&
              [ -f ../dlls/ntdll/unix/system.c ] && ! grep -q 'wine_hwid_spoof' ../dlls/ntdll/unix/system.c; then
             echo "=========================================="
             echo "注入反检测 SMBIOS / 硬件指纹伪装"
@@ -3833,7 +3841,7 @@ jobs:
             echo "SMBIOS 伪装：已注入或已禁用"
           fi
           # ---- 反检测：Wine 注册表根键改名 ----
-          if [ "${{ vars.ENABLE_REGISTRY_STEALTH || 'false' }}" = "true" ] &&
+          if [ "${TGW_STEP_ENABLE_REGISTRY_STEALTH}" = "true" ] &&
              [ -f ../dlls/ntdll/version.c ]; then
             echo "=========================================="
             echo "反检测：Software\\\\Wine -> Software\\\\WinAppCompat"
