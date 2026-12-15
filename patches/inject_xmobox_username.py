@@ -15,6 +15,28 @@ def patch(source, suffix, pointer, element, prefix):
         raise SystemExit(f'Expected one {api} definition, found {len(matches)}')
     match = matches[0]
     old = match['body']
+    compact = ''.join(old.split())
+    # Wine 11.23 delegates ANSI conversion to the Unicode implementation.
+    if (suffix == 'A' and 'GetUserNameW(nameW,&sizeW)' in compact
+            and 'WideCharToMultiByte(CP_ACP,0,nameW,' in compact):
+        return source
+    if (suffix == 'W' and 'GetTokenInformation(GetCurrentThreadEffectiveToken(),TokenUser,' in compact
+            and 'EqualSid(token_user->User.Sid,&network_service)' in compact
+            and 'LookupAccountSidW(NULL,token_user->User.Sid,buffer,&buffer_size,' in compact):
+        # Keep the NetworkService path and the existing buffer checks.
+        updated, count = re.subn(
+            r'if\s*\(!LookupAccountSidW\(\s*NULL,\s*token_user->User[.]Sid,\s*buffer,\s*&buffer_size,\s*domain,'
+            r'\s*&domain_size,\s*&name_use\s*\)\)\s*return FALSE;',
+            'memcpy( buffer, L"xmobox", sizeof(L"xmobox") );' + chr(10)
+            + '        buffer_size = ARRAY_SIZE(L"xmobox") - 1;', old)
+        if count != 1:
+            raise SystemExit('Unsupported GetUserNameW account lookup')
+        updated = updated.replace(', domain_size = MAX_PATH', '').replace(', domain[MAX_PATH]', '')
+        updated = updated.replace('    SID_NAME_USE name_use;' + chr(10), '')
+        updated = updated.replace('GetComputerNameW()/LookupAccountSidW()', 'either branch')
+        return source[:match.start('body')] + updated + source[match.end('body'):]
+    if suffix == 'W' and 'memcpy(buffer,L"xmobox",sizeof(L"xmobox"));' in compact:
+        return source
     if not any(marker in old for marker in ('steamuser', 'WINEUSERNAME', '"xmobox"')):
         raise SystemExit(f'Unsupported {api} implementation')
     username = 'username' + suffix
