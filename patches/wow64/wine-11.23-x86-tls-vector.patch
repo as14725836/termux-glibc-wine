@@ -1,0 +1,62 @@
+--- a/dlls/ntdll/loader.c
++++ b/dlls/ntdll/loader.c
+@@ -1315,4 +1315,30 @@
+ }
+
++/* Some x86 runtimes inspect the thread ID eight bytes before TLS slot 0.
++ * Keep this header separate from the heap metadata, including on resize. */
++static void **alloc_tls_vector( TEB *teb, SIZE_T count )
++{
++#ifdef __i386__
++    void **base;
++
++    if (count > ~(SIZE_T)0 / sizeof(*base) - 2) return NULL;
++    if (!(base = RtlAllocateHeap( GetProcessHeap(), HEAP_ZERO_MEMORY, (count + 2) * sizeof(*base) )))
++        return NULL;
++    base[0] = teb->ClientId.UniqueThread;
++    TRACE( "x86 TLS vector %p thread %04lx\n", base + 2, HandleToULong(teb->ClientId.UniqueThread) );
++    return base + 2;
++#else
++    return RtlAllocateHeap( GetProcessHeap(), HEAP_ZERO_MEMORY, count * sizeof(void *) );
++#endif
++}
++
++static void free_tls_vector( void **slots )
++{
++#ifdef __i386__
++    slots -= 2;
++#endif
++    RtlFreeHeap( GetProcessHeap(), 0, slots );
++}
++
+ /*************************************************************************
+  *		alloc_tls_slot
+@@ -1381,5 +1407,5 @@
+         {
+             void **old = teb->ThreadLocalStoragePointer;
+-            void **new = RtlAllocateHeap( GetProcessHeap(), HEAP_ZERO_MEMORY, tls_module_count * sizeof(*new));
++            void **new = alloc_tls_vector( teb, tls_module_count );
+
+             if (!new) return FALSE;
+@@ -1607,6 +1633,5 @@
+     UINT i, size;
+
+-    if (!(pointers = RtlAllocateHeap( GetProcessHeap(), HEAP_ZERO_MEMORY,
+-                                      tls_module_count * sizeof(*pointers) )))
++    if (!(pointers = alloc_tls_vector( NtCurrentTeb(), tls_module_count )))
+         return STATUS_NO_MEMORY;
+
+@@ -1622,5 +1647,5 @@
+         {
+             while (i) RtlFreeHeap( GetProcessHeap(), 0, pointers[--i] );
+-            RtlFreeHeap( GetProcessHeap(), 0, pointers );
++            free_tls_vector( pointers );
+             return STATUS_NO_MEMORY;
+         }
+@@ -3984,5 +4009,5 @@
+         NtCurrentTeb()->ThreadLocalStoragePointer = NULL;
+         for (i = 0; i < tls_module_count; i++) RtlFreeHeap( GetProcessHeap(), 0, pointers[i] );
+-        RtlFreeHeap( GetProcessHeap(), 0, pointers );
++        free_tls_vector( pointers );
+     }
+     RtlProcessFlsData( NtCurrentTeb()->FlsSlots, 2 );

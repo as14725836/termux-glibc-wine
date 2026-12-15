@@ -3618,6 +3618,13 @@ jobs:
           _sidres="$(python3 "${GITHUB_WORKSPACE}/patches/inject_rtllengthsid_null.py" "$SRC/dlls/ntdll/sec.c" 2>&1 | tail -1)"
           echo "SID NULL guards (final): $_sidres"
           case "$_sidres" in injected|already) ;; *) echo "ERROR: SID NULL guards missing: $_sidres" >&2; exit 1 ;; esac
+      - name: Wine 11.23 x86 TLS vector compatibility
+        if: ${{ env.WINE_VERSION_ACTUAL == 'wine-11.23' || env.WINE_VERSION_ACTUAL == '11.23' }}
+        shell: bash
+        run: |
+          SRC="$(cat /tmp/wine_srcdir.txt)"
+          test -f "$SRC/dlls/ntdll/loader.c"
+          patch --batch --fuzz=0 --no-backup-if-mismatch -d "$SRC" -p1 < "$GITHUB_WORKSPACE/patches/wow64/wine-11.23-x86-tls-vector.patch"
       - name: 配置并编译 Wine WOW64
         env:
           TGW_STEP_APPLY_BOX64_ICACHE_PATCH: ${{ vars.APPLY_BOX64_ICACHE_PATCH || 'true' }}
