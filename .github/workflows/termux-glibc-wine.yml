@@ -1143,6 +1143,22 @@ jobs:
           _sidres="$(python3 "${GITHUB_WORKSPACE}/patches/inject_rtllengthsid_null.py" "$PWD/dlls/ntdll/sec.c" 2>&1 | tail -1)"
           echo "SID NULL guards (final): $_sidres"
           case "$_sidres" in injected|already) ;; *) echo "ERROR: SID NULL guards missing: $_sidres" >&2; exit 1 ;; esac
+      - name: Wine x86 TLS vector header compatibility (Proton)
+        if: ${{ github.event.inputs.build_type == 'proton' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # AdvHD 等 32 位运行时会读取 TLS slot 0 前 8 字节的槽位数量；
+          # dwproton/新分支已由 alloc_tls_memory() 写入该值，Wine 11.x 走补丁路径。
+          python3 -B -m unittest discover -s "${GITHUB_WORKSPACE}/patches/tests" -p 'test_wine_x86_tls_vector_header.py' -v
+          cd "$WINE_SOURCE_DIR"
+          _tlsres="$(python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_x86_tls_vector_header.py" "$PWD" 2>&1 | tail -1)"
+          echo "x86 TLS vector header (proton: $PROTON_BRANCH): $_tlsres"
+          case "$_tlsres" in
+            injected) echo "OK: x86 TLS vector header injected (proton: $PROTON_BRANCH)" ;;
+            already)  echo "OK(already): x86 TLS vector header present (proton: $PROTON_BRANCH)" ;;
+            *) echo "ERROR: x86 TLS vector header missing (proton: $PROTON_BRANCH): $_tlsres" >&2; exit 1 ;;
+          esac
       - name: 构建 Proton WOW64
         env:
           TGW_STEP_ENABLE_TERMUX_ENV_TWEAKS: ${{ vars.ENABLE_TERMUX_ENV_TWEAKS || 'true' }}
@@ -3622,9 +3638,17 @@ jobs:
         if: ${{ env.WINE_VERSION_ACTUAL == 'wine-11.23' || env.WINE_VERSION_ACTUAL == '11.23' }}
         shell: bash
         run: |
+          set -euo pipefail
           SRC="$(cat /tmp/wine_srcdir.txt)"
           test -f "$SRC/dlls/ntdll/loader.c"
-          patch --batch --fuzz=0 --no-backup-if-mismatch -d "$SRC" -p1 < "$GITHUB_WORKSPACE/patches/wow64/wine-11.23-x86-tls-vector.patch"
+          python3 -B -m unittest discover -s "${GITHUB_WORKSPACE}/patches/tests" -p 'test_wine_x86_tls_vector_header.py' -v
+          _tlsres="$(python3 "${GITHUB_WORKSPACE}/patches/wow64/inject_x86_tls_vector_header.py" "$SRC" 2>&1 | tail -1)"
+          echo "x86 TLS vector header (wow64): $_tlsres"
+          case "$_tlsres" in
+            injected) echo "OK: x86 TLS vector header injected (wow64)" ;;
+            already)  echo "OK(already): x86 TLS vector header present (wow64)" ;;
+            *) echo "ERROR: x86 TLS vector header missing (wow64): $_tlsres" >&2; exit 1 ;;
+          esac
       - name: 配置并编译 Wine WOW64
         env:
           TGW_STEP_APPLY_BOX64_ICACHE_PATCH: ${{ vars.APPLY_BOX64_ICACHE_PATCH || 'true' }}
