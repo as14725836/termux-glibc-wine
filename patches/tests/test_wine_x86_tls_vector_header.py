@@ -77,6 +77,23 @@ class TlsVectorHeaderTest(unittest.TestCase):
         finally:
             shutil.rmtree(tree)
 
+    def test_proton_dwproton_11_0_18_if_form_already_present(self):
+        tree = make_tree(
+            'static void *alloc_tls_memory( BOOL vector, ULONG_PTR size )\n'
+            '{\n'
+            '    ULONG_PTR *ptr;\n'
+            '\n'
+            '    if (!(ptr = RtlAllocateHeap( GetProcessHeap(), vector ? HEAP_ZERO_MEMORY : 0, size + sizeof(void *) * 2 ))) return NULL;\n'
+            '    ptr += 2;\n'
+            '    if (vector) ptr[-2] = size / sizeof(void *);\n'
+            '    else        ptr[-2] = ptr[-1] = 0;\n'
+            '    return ptr;\n'
+            '}\n')
+        try:
+            self.assertEqual(run(tree), 'already')
+        finally:
+            shutil.rmtree(tree)
+
     def test_wine_11_23_patch_path(self):
         tree = make_tree(wine_11_23_before())
         try:

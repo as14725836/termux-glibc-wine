@@ -35,6 +35,11 @@ RE_ALLOC_MEMORY = re.compile(r'alloc_tls_memory\s*\(')
 # alloc_tls_memory() storing the slot count in the 8-byte header slot.
 RE_COUNT_HEADER = re.compile(
     r'ptr\s*\[\s*-2\s*\]\s*=\s*vector\s*\?\s*size\s*/\s*sizeof\s*\(\s*void\s*\*\s*\)')
+# dwproton/11.0-18 writes the count with an if instead of a ternary:
+#   if (vector) ptr[-2] = size / sizeof(void *);
+#   else        ptr[-2] = ptr[-1] = 0;
+RE_COUNT_HEADER_IF = re.compile(
+    r'if\s*\(\s*vector\s*\)\s*ptr\s*\[\s*-2\s*\]\s*=\s*size\s*/\s*sizeof\s*\(\s*void\s*\*\s*\)\s*;')
 # Any other assignment into ptr[-2] inside alloc_tls_memory().
 RE_OTHER_HEADER = re.compile(r'(?m)^(\s*)ptr\s*\[\s*-2\s*\]\s*=.*;\s*$')
 
@@ -69,10 +74,12 @@ def inject(src):
         return 'already'
 
     if RE_ALLOC_MEMORY.search(text):
-        if RE_COUNT_HEADER.search(text):
+        if RE_COUNT_HEADER.search(text) or RE_COUNT_HEADER_IF.search(text):
             return 'already'
         m = RE_OTHER_HEADER.search(text)
         if not m:
+            sys.stderr.write('error: no ptr[-2] header assignment found in '
+                             'alloc_tls_memory()\n')
             return 'error'
         line = (m.group(1) + 'ptr[-2] = vector ? size / sizeof(void *) : 0;')
         new = text[:m.start()] + line + text[m.end():]
