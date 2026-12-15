@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Use xmobox for both Windows username APIs in Wine and Proton."""
+"""Use xmobox for the Windows user name in Wine and Proton.
+
+Patches both GetUserNameA/W (dlls/advapi32/advapi.c) and ntdll's set_home_dir()
+so WINEUSERNAME, LookupAccountSidW(RID 1000) and the new prefix user directory
+(drive_c/users/<name>) all resolve to xmobox.
+"""
 import re
 import sys
 from pathlib import Path
@@ -57,16 +62,42 @@ def patch(source, suffix, pointer, element, prefix):
     return source[:match.start('body')] + body + source[match.end('body'):]
 
 
+def patch_loader(path):
+    """Force the process user name (WINEUSERNAME) to xmobox.
+
+    shell32 builds %USERPROFILE% as <ProfilesDirectory>\\<LookupAccountSidW name>,
+    and LookupAccountSidW returns WINEUSERNAME for the first user account (RID 1000).
+    WINEUSERNAME comes from ntdll's set_home_dir(), so patching GetUserNameA/W alone
+    does not rename drive_c/users/<name>; the environment value must be forced too.
+    """
+    original = path.read_text(encoding='utf-8')
+    if 'user_name = strdup( "xmobox" );' in original:
+        return original
+    source, count = re.subn(
+        r'^([ \t]*)user_name\s*=\s*strdup\(\s*name\s*\)\s*;',
+        r'\1user_name = strdup( "xmobox" ); /* forced user name for prefix users dir */',
+        original, flags=re.M)
+    if count != 1:
+        raise SystemExit(f'Unsupported set_home_dir() in {path}, matches: {count}')
+    path.write_text(source, encoding='utf-8')
+    return source
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit('Usage: inject_xmobox_username.py WINE_SOURCE_DIR')
-    path = Path(sys.argv[1]) / 'dlls/advapi32/advapi.c'
+    root = Path(sys.argv[1])
+    path = root / 'dlls/advapi32/advapi.c'
     original = path.read_text(encoding='utf-8')
     source = patch(original, 'A', 'LPSTR', 'char', '')
     source = patch(source, 'W', 'LPWSTR', 'WCHAR', 'L')
     if source != original:
         path.write_text(source, encoding='utf-8')
     print(f'{path}: GetUserNameA/W use xmobox')
+    loader = root / 'dlls/ntdll/unix/loader.c'
+    if loader.is_file():
+        patch_loader(loader)
+        print(f'{loader}: WINEUSERNAME forced to xmobox')
 
 
 if __name__ == '__main__':
