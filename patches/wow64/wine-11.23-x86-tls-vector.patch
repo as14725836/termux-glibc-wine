@@ -3,7 +3,7 @@
 @@ -1315,4 +1315,30 @@
  }
 
-+/* Some x86 runtimes inspect the thread ID eight bytes before TLS slot 0.
++/* Some x86 runtimes read the slot count eight bytes before TLS slot 0.
 + * Keep this header separate from the heap metadata, including on resize. */
 +static void **alloc_tls_vector( TEB *teb, SIZE_T count )
 +{
@@ -13,7 +13,7 @@
 +    if (count > ~(SIZE_T)0 / sizeof(*base) - 2) return NULL;
 +    if (!(base = RtlAllocateHeap( GetProcessHeap(), HEAP_ZERO_MEMORY, (count + 2) * sizeof(*base) )))
 +        return NULL;
-+    base[0] = teb->ClientId.UniqueThread;
++    base[0] = count;
 +    TRACE( "x86 TLS vector %p thread %04lx\n", base + 2, HandleToULong(teb->ClientId.UniqueThread) );
 +    return base + 2;
 +#else
