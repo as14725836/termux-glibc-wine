@@ -1051,7 +1051,7 @@ jobs:
           # 旧 Wine 返回 E_NOTIMPL 会被转成 C++ 异常导致游戏退出。
           # 脚本仅修补 E_NOTIMPL 与 IAgileObject 查询，已修复的树自动 skip。
           python3 "${GITHUB_WORKSPACE}/patches/inject_uisettings_agile_color.py" "$SRC"
-      - name: wow64 特权指令异常处理（所有分支）
+      - name: wow64 跳过 Themida 特权指令（所有分支）
         shell: bash
         run: |
           set -e
@@ -1061,8 +1061,8 @@ jobs:
           fi
           [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
           echo "Wine source: $SRC"
-          # 特权指令异常先交给 32 位 guest SEH（与 Windows 一致），
-          # 仅当同一指令在相同寄存器状态下反复触发（Themida 死循环）才步进跳过。
+          # Themida 加壳在 wow64 下反复触发特权指令异常导致卡死；
+          # 在 Wow64RaiseException 中直接步进跳过明确的特权指令。
           python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_skip_priv.py" "$SRC"
 
 
@@ -3205,7 +3205,7 @@ jobs:
           # 旧 Wine 返回 E_NOTIMPL 会被转成 C++ 异常导致游戏退出。
           # 脚本仅修补 E_NOTIMPL 与 IAgileObject 查询，已修复的树自动 skip。
           python3 "${GITHUB_WORKSPACE}/patches/inject_uisettings_agile_color.py" "$SRC"
-      - name: wow64 特权指令异常处理（所有分支）
+      - name: wow64 跳过 Themida 特权指令（所有分支）
         shell: bash
         run: |
           set -e
@@ -3215,8 +3215,8 @@ jobs:
           fi
           [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
           echo "Wine source: $SRC"
-          # 特权指令异常先交给 32 位 guest SEH（与 Windows 一致），
-          # 仅当同一指令在相同寄存器状态下反复触发（Themida 死循环）才步进跳过。
+          # Themida 加壳在 wow64 下反复触发特权指令异常导致卡死；
+          # 在 Wow64RaiseException 中直接步进跳过明确的特权指令。
           python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_skip_priv.py" "$SRC"
 
 
