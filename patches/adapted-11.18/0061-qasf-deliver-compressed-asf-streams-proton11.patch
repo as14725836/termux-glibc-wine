@@ -1,0 +1,441 @@
+--- a/dlls/qasf/asfreader.c
++++ b/dlls/qasf/asfreader.c
+@@ -117,7 +117,7 @@
+ {
+     struct buffer *impl = impl_from_INSSBuffer(iface);
+     TRACE("iface %p, data %p, size %p.\n", iface, data, size);
+-    *size = IMediaSample_GetSize(impl->sample);
++    *size = IMediaSample_GetActualDataLength(impl->sample);
+     return IMediaSample_GetPointer(impl->sample, data);
+ }
+ 
+@@ -161,6 +161,9 @@
+     struct strmbase_source source;
+     struct SourceSeeking seek;
+     DWORD index;
++    WORD number;
++    AM_MEDIA_TYPE compressed_mt;
++    DWORD top_down_index;
+ };
+ 
+ struct asf_reader
+@@ -178,6 +181,8 @@
+     IWMReaderCallback *callback;
+     IWMReader *reader;
+ 
++    BOOL native_wmvcore;
++    LONGLONG start_position;
+     UINT stream_count;
+     struct asf_stream streams[16];
+ };
+@@ -192,6 +197,67 @@
+     return CONTAINING_RECORD(stream, struct asf_reader, streams[stream->index]);
+ }
+ 
++static BOOL asf_is_decoded_type(const WM_MEDIA_TYPE *mt)
++{
++    if (IsEqualGUID(&mt->majortype, &MEDIATYPE_Audio))
++        return IsEqualGUID(&mt->subtype, &MEDIASUBTYPE_PCM)
++                || IsEqualGUID(&mt->subtype, &MEDIASUBTYPE_IEEE_FLOAT);
++
++    return IsEqualGUID(&mt->majortype, &MEDIATYPE_Video)
++            && (IsEqualGUID(&mt->subtype, &MEDIASUBTYPE_RGB24)
++            || IsEqualGUID(&mt->subtype, &MEDIASUBTYPE_RGB32));
++}
++
++static HRESULT asf_stream_init_compressed_type(struct asf_stream *stream)
++{
++    struct asf_reader *filter = asf_reader_from_asf_stream(stream);
++    IWMStreamConfig *config;
++    IWMMediaProps *props;
++    IWMProfile *profile;
++    WM_MEDIA_TYPE *mt;
++    DWORD size = 0;
++    HRESULT hr;
++
++    if (FAILED(hr = IWMReader_QueryInterface(filter->reader, &IID_IWMProfile, (void **)&profile)))
++        return hr;
++    hr = IWMProfile_GetStream(profile, stream->index, &config);
++    IWMProfile_Release(profile);
++    if (FAILED(hr))
++        return hr;
++
++    hr = IWMStreamConfig_GetStreamNumber(config, &stream->number);
++    if (SUCCEEDED(hr))
++        hr = IWMStreamConfig_QueryInterface(config, &IID_IWMMediaProps, (void **)&props);
++    IWMStreamConfig_Release(config);
++    if (FAILED(hr))
++        return hr;
++
++    if (SUCCEEDED(hr = IWMMediaProps_GetMediaType(props, NULL, &size)))
++    {
++        if (!(mt = malloc(size)))
++            hr = E_OUTOFMEMORY;
++        else
++        {
++            /* The profile can report the decoded output type. Caching it as
++             * compressed would request encoded packets for a raw output pin. */
++            if (SUCCEEDED(hr = IWMMediaProps_GetMediaType(props, mt, &size))
++                    && !asf_is_decoded_type(mt))
++                hr = CopyMediaType(&stream->compressed_mt, (AM_MEDIA_TYPE *)mt);
++            free(mt);
++        }
++    }
++    IWMMediaProps_Release(props);
++    return hr;
++}
++
++static BOOL asf_stream_is_compressed(struct asf_stream *stream, const AM_MEDIA_TYPE *mt)
++{
++    return stream->compressed_mt.cbFormat
++            && IsEqualGUID(&mt->majortype, &stream->compressed_mt.majortype)
++            && IsEqualGUID(&mt->subtype, &stream->compressed_mt.subtype)
++            && IsEqualGUID(&mt->formattype, &stream->compressed_mt.formattype);
++}
++
+ static HRESULT asf_stream_query_accept(struct strmbase_pin *iface, const AM_MEDIA_TYPE *media_type)
+ {
+     struct asf_stream *stream = impl_from_strmbase_pin(iface);
+@@ -203,6 +269,11 @@
+ 
+     TRACE("iface %p, media_type %p.\n", iface, media_type);
+ 
++    if (asf_stream_is_compressed(stream, media_type))
++        return media_type->cbFormat == stream->compressed_mt.cbFormat && media_type->pbFormat
++                && !memcmp(media_type->pbFormat, stream->compressed_mt.pbFormat, media_type->cbFormat)
++                ? S_OK : S_FALSE;
++
+     if (FAILED(hr = IWMReader_GetOutputFormat(filter->reader, stream->index, i, &props)))
+         return hr;
+     if (FAILED(hr = IWMOutputMediaProps_GetMediaType(props, NULL, &size)))
+@@ -233,19 +304,27 @@
+     return hr;
+ }
+ 
+-static HRESULT asf_stream_get_media_type(struct strmbase_pin *iface, unsigned int index, AM_MEDIA_TYPE *media_type)
++static HRESULT asf_stream_get_reader_type(struct strmbase_pin *iface, unsigned int index, AM_MEDIA_TYPE *media_type)
+ {
+     struct asf_stream *stream = impl_from_strmbase_pin(iface);
+     struct asf_reader *filter = asf_reader_from_asf_stream(stream);
+     IWMOutputMediaProps *props;
+     WM_MEDIA_TYPE *mt;
+-    DWORD size;
++    DWORD size, count;
+     HRESULT hr;
+ 
+     TRACE("iface %p, index %u, media_type %p.\n", iface, index, media_type);
+ 
+     if (FAILED(IWMReader_GetOutputFormat(filter->reader, stream->index, index, &props)))
++    {
++        /* Keep decoded formats preferred, but allow applications to connect
++         * their own WMA/WMV decoder to the original compressed stream. */
++        if (stream->compressed_mt.cbFormat
++                && SUCCEEDED(IWMReader_GetOutputFormatCount(filter->reader, stream->index, &count))
++                && index == count)
++            return CopyMediaType(media_type, &stream->compressed_mt);
+         return VFW_S_NO_MORE_ITEMS;
++    }
+     if (FAILED(hr = IWMOutputMediaProps_GetMediaType(props, NULL, &size)))
+     {
+         IWMOutputMediaProps_Release(props);
+@@ -266,6 +345,62 @@
+     return hr;
+ }
+ 
++/* Some texture renderers accept both RGB32 orientations but assume bottom-up
++ * pixels. Offer the reader's original DIB first and keep top-down as a fallback. */
++static BOOL asf_can_offer_top_down(const AM_MEDIA_TYPE *mt)
++{
++    const VIDEOINFOHEADER *info = (const VIDEOINFOHEADER *)mt->pbFormat;
++
++    return IsEqualGUID(&mt->majortype, &MEDIATYPE_Video)
++            && IsEqualGUID(&mt->subtype, &MEDIASUBTYPE_RGB32)
++            && IsEqualGUID(&mt->formattype, &FORMAT_VideoInfo)
++            && info && mt->cbFormat >= sizeof(*info)
++            && info->bmiHeader.biCompression == BI_RGB && info->bmiHeader.biBitCount == 32
++            && info->bmiHeader.biHeight > 0;
++}
++
++static void asf_stream_find_rgb32(struct asf_stream *stream)
++{
++    struct asf_reader *filter = asf_reader_from_asf_stream(stream);
++    DWORD i, count;
++
++    if (FAILED(IWMReader_GetOutputFormatCount(filter->reader, stream->index, &count)))
++        return;
++
++    for (i = 0; i < count; ++i)
++    {
++        AM_MEDIA_TYPE mt = {0};
++        BOOL found;
++
++        if (asf_stream_get_reader_type(&stream->source.pin, i, &mt) != S_OK)
++            continue;
++        found = asf_can_offer_top_down(&mt);
++        FreeMediaType(&mt);
++        if (found)
++        {
++            stream->top_down_index = i + 1;
++            break;
++        }
++    }
++}
++
++static HRESULT asf_stream_get_media_type(struct strmbase_pin *iface, unsigned int index, AM_MEDIA_TYPE *mt)
++{
++    struct asf_stream *stream = impl_from_strmbase_pin(iface);
++    DWORD extra = stream->top_down_index;
++    HRESULT hr;
++
++    hr = asf_stream_get_reader_type(iface,
++            extra != MAXDWORD && index >= extra ? index - 1 : index, mt);
++    if (hr == S_OK && extra != MAXDWORD && index == extra && asf_can_offer_top_down(mt))
++    {
++        VIDEOINFOHEADER *info = (VIDEOINFOHEADER *)mt->pbFormat;
++
++        info->bmiHeader.biHeight = -info->bmiHeader.biHeight;
++    }
++    return hr;
++}
++
+ static HRESULT asf_stream_query_interface(struct strmbase_pin *iface, REFIID iid, void **out)
+ {
+     struct asf_stream *stream = impl_from_strmbase_pin(iface);
+@@ -332,6 +467,17 @@
+ 
+     TRACE("iface %p.\n", iface);
+ 
++    /* A stopped filter has no committed allocators. Defer the seek until
++     * init_stream has committed the pins and selected the reader outputs. */
++    EnterCriticalSection(&filter->filter.filter_cs);
++    if (filter->filter.state == State_Stopped)
++    {
++        filter->start_position = seek->llCurrent;
++        LeaveCriticalSection(&filter->filter.filter_cs);
++        return S_OK;
++    }
++    LeaveCriticalSection(&filter->filter.filter_cs);
++
+     /* Send begin flush commands downstream. */
+     for (i = 0; i < filter->stream_count; ++i)
+     {
+@@ -450,6 +596,7 @@
+         if (source->pin.peer) IPin_Disconnect(source->pin.peer);
+         IPin_Disconnect(&source->pin.IPin_iface);
+         strmbase_source_cleanup(source);
++        FreeMediaType(&filter->streams[filter->stream_count].compressed_mt);
+     }
+ 
+     free(filter->file_name);
+@@ -478,6 +625,23 @@
+     return E_NOINTERFACE;
+ }
+ 
++static void asf_set_audio_delivery(struct asf_reader *filter, IWMReaderAdvanced2 *reader,
++        DWORD output, const AM_MEDIA_TYPE *mt)
++{
++    DWORD advance = 100;
++    HRESULT hr;
++
++    if (!filter->native_wmvcore || !filter->filter.clock || !IsEqualGUID(&mt->majortype, &MEDIATYPE_Audio)
++            || (!IsEqualGUID(&mt->subtype, &MEDIASUBTYPE_PCM) && !IsEqualGUID(&mt->subtype, &MEDIASUBTYPE_IEEE_FLOAT)))
++        return;
++
++    /* Give the renderer some headroom between large PCM samples without
++     * changing their presentation times. Older readers may reject the hint. */
++    hr = IWMReaderAdvanced2_SetOutputSetting(reader, output, L"EarlyDataDelivery",
++            WMT_TYPE_DWORD, (BYTE *)&advance, sizeof(advance));
++    TRACE("EarlyDataDelivery %lu ms for output %lu, hr %#lx.\n", advance, output, hr);
++}
++
+ static HRESULT asf_reader_init_stream(struct strmbase_filter *iface)
+ {
+     struct asf_reader *filter = impl_from_strmbase_filter(iface);
+@@ -497,13 +661,21 @@
+     {
+         struct asf_stream *stream = filter->streams + i;
+         IWMOutputMediaProps *props;
++        BOOL compressed;
+ 
+-        stream_numbers[i] = i + 1;
++        compressed = asf_stream_is_compressed(stream, &stream->source.pin.mt);
++        stream_numbers[i] = stream->number;
+         selections[i] = WMT_OFF;
+ 
+         if (!stream->source.pin.peer)
+             continue;
+ 
++        if (FAILED(hr = IWMReaderAdvanced2_SetReceiveStreamSamples(reader_advanced, stream->number, compressed)))
++        {
++            WARN("Failed to set compressed delivery for stream %u, hr %#lx\n", i, hr);
++            break;
++        }
++
+         value = IMemInputPin_ReceiveCanBlock(stream->source.pMemInputPin) == S_OK;
+         if (FAILED(hr = IWMReaderAdvanced2_SetOutputSetting(reader_advanced, i, L"DedicatedDeliveryThread",
+                 WMT_TYPE_BOOL, (BYTE *)&value, sizeof(value))))
+@@ -518,29 +690,36 @@
+             break;
+         }
+ 
+-        if (FAILED(hr = IWMReaderAdvanced2_SetAllocateForOutput(reader_advanced, i, TRUE)))
++        if (FAILED(hr = IWMReaderAdvanced2_SetAllocateForOutput(reader_advanced, i,
++                !compressed && !IsEqualGUID(&stream->source.pin.mt.majortype, &MEDIATYPE_Video))))
+         {
+             WARN("Failed to enable allocation for stream %u, hr %#lx\n", i, hr);
+             break;
+         }
+ 
+-        if (FAILED(hr = IWMReader_GetOutputFormat(filter->reader, stream->index, 0, &props)))
++        if (!compressed)
+         {
+-            WARN("Failed to get stream %u output format, hr %#lx\n", i, hr);
+-            break;
+-        }
++            if (FAILED(hr = IWMReader_GetOutputFormat(filter->reader, stream->index, 0, &props)))
++            {
++                WARN("Failed to get stream %u output format, hr %#lx\n", i, hr);
++                break;
++            }
+ 
+-        hr = IWMOutputMediaProps_SetMediaType(props, (WM_MEDIA_TYPE *)&stream->source.pin.mt);
+-        if (SUCCEEDED(hr))
+-            hr = IWMReader_SetOutputProps(filter->reader, stream->index, props);
+-        IWMOutputMediaProps_Release(props);
+-        if (FAILED(hr))
+-        {
+-            WARN("Failed to set stream %u output format, hr %#lx\n", i, hr);
+-            break;
++            hr = IWMOutputMediaProps_SetMediaType(props, (WM_MEDIA_TYPE *)&stream->source.pin.mt);
++            if (SUCCEEDED(hr))
++                hr = IWMReader_SetOutputProps(filter->reader, stream->index, props);
++            IWMOutputMediaProps_Release(props);
++            if (FAILED(hr))
++            {
++                WARN("Failed to set stream %u output format, hr %#lx\n", i, hr);
++                break;
++            }
+         }
+ 
+-        if (FAILED(hr = IPin_NewSegment(stream->source.pin.peer, stream->seek.llCurrent, stream->seek.llStop, stream->seek.dRate)))
++        if (!compressed)
++            asf_set_audio_delivery(filter, reader_advanced, i, &stream->source.pin.mt);
++
++        if (FAILED(hr = IPin_NewSegment(stream->source.pin.peer, filter->start_position, stream->seek.llStop, stream->seek.dRate)))
+         {
+             WARN("Failed to start stream %u new segment, hr %#lx\n", i, hr);
+             break;
+@@ -566,7 +745,7 @@
+     if (FAILED(hr))
+         return hr;
+ 
+-    if (FAILED(hr = asf_reader_start_stream(filter, 0, 0, 1.0)))
++    if (FAILED(hr = asf_reader_start_stream(filter, filter->start_position, 0, 1.0)))
+         WARN("Failed to start WMReader %p, hr %#lx\n", filter->reader, hr);
+ 
+     return hr;
+@@ -580,6 +759,7 @@
+ 
+     TRACE("iface %p\n", iface);
+ 
++    filter->start_position = 0;
+     if (FAILED(hr = asf_reader_stop_stream(filter)))
+         WARN("Failed to stop WMReader %p, hr %#lx\n", filter->reader, hr);
+ 
+@@ -613,12 +793,26 @@
+         IMemAllocator *allocator, ALLOCATOR_PROPERTIES *req_props)
+ {
+     struct asf_stream *stream = impl_from_strmbase_pin(&iface->pin);
++    struct asf_reader *filter = asf_reader_from_asf_stream(stream);
+     unsigned int buffer_size = 16384;
+     ALLOCATOR_PROPERTIES ret_props;
++    IWMReaderAdvanced *advanced;
++    DWORD max_size;
++    HRESULT hr;
+ 
+     TRACE("iface %p, allocator %p, req_props %p.\n", iface, allocator, req_props);
+ 
+-    if (IsEqualGUID(&stream->source.pin.mt.formattype, &FORMAT_VideoInfo))
++    if (asf_stream_is_compressed(stream, &stream->source.pin.mt))
++    {
++        if (FAILED(hr = IWMReader_QueryInterface(filter->reader, &IID_IWMReaderAdvanced, (void **)&advanced)))
++            return hr;
++        hr = IWMReaderAdvanced_GetMaxStreamSampleSize(advanced, stream->number, &max_size);
++        IWMReaderAdvanced_Release(advanced);
++        if (FAILED(hr))
++            return hr;
++        buffer_size = max(buffer_size, max_size);
++    }
++    else if (IsEqualGUID(&stream->source.pin.mt.formattype, &FORMAT_VideoInfo))
+     {
+         VIDEOINFOHEADER *format = (VIDEOINFOHEADER *)stream->source.pin.mt.pbFormat;
+         buffer_size = format->bmiHeader.biSizeImage;
+@@ -858,10 +1052,19 @@
+                 struct asf_stream *stream = filter->streams + i;
+                 const char *sgi = getenv("SteamGameId");
+ 
+-                if (FAILED(hr = asf_stream_get_media_type(&stream->source.pin, 0, &stream_media_type)))
++                filter->streams[i].number = i + 1;
++                if (FAILED(hr = asf_stream_init_compressed_type(&filter->streams[i])))
++                    WARN("Failed to get compressed type for stream %lu, hr %#lx.\n", i, hr);
++                stream->top_down_index = MAXDWORD;
++                if (FAILED(hr = asf_stream_get_reader_type(&stream->source.pin, 0, &stream_media_type)))
+                     WARN("Failed to get stream media type, hr %#lx.\n", hr);
+                 if (IsEqualGUID(&stream_media_type.majortype, &MEDIATYPE_Video))
+                 {
++                    /* Native readers may accept a synthetic negative height but still
++                     * deliver bottom-up pixels. Keep their advertised formats. */
++                    if (!filter->native_wmvcore)
++                        asf_stream_find_rgb32(stream);
++
+                     /* King of Fighters XIII requests the WMV decoder filter pins by name
+                      * to connect them to a Sample Grabber filter.
+                      */
+@@ -996,9 +1199,18 @@
+ static HRESULT WINAPI reader_callback_advanced_OnStreamSample(IWMReaderCallbackAdvanced *iface,
+         WORD stream, QWORD time, QWORD duration, DWORD flags, INSSBuffer *sample, void *context)
+ {
+-    FIXME("iface %p, stream %u, time %I64u, duration %I64u, flags %#lx, sample %p, context %p stub!\n",
+-            iface, stream, time, duration, flags, sample, context);
+-    return E_NOTIMPL;
++    struct asf_callback *callback = impl_from_IWMReaderCallbackAdvanced(iface);
++    struct asf_reader *filter = callback->filter;
++    unsigned int i;
++
++    for (i = 0; i < filter->stream_count; ++i)
++    {
++        if (filter->streams[i].number == stream)
++            return reader_callback_OnSample(&callback->IWMReaderCallback_iface,
++                    i, time, duration, flags, sample, context);
++    }
++
++    return E_INVALIDARG;
+ }
+ 
+ static HRESULT WINAPI reader_callback_advanced_OnTime(IWMReaderCallbackAdvanced *iface,
+@@ -1089,6 +1301,16 @@
+     return S_OK;
+ }
+ 
++/* Match the builtin image marker used by the Wine loader. */
++static BOOL asf_native_wmvcore(void)
++{
++    static const char signature[] = "Wine builtin DLL";
++    const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *)GetModuleHandleW(L"wmvcore.dll");
++
++    return dos && (dos->e_lfanew < (LONG)(sizeof(*dos) + sizeof(signature))
++            || memcmp(dos + 1, signature, sizeof(signature)) != 0);
++}
++
+ HRESULT asf_reader_create(IUnknown *outer, IUnknown **out)
+ {
+     struct asf_reader *object;
+@@ -1103,6 +1325,8 @@
+         free(object);
+         return hr;
+     }
++    object->native_wmvcore = asf_native_wmvcore();
++    TRACE("Using %s WMVCore.\n", object->native_wmvcore ? "native" : "builtin");
+     if (FAILED(hr = asf_callback_create(object, &object->callback)))
+     {
+         IWMReader_Release(object->reader);

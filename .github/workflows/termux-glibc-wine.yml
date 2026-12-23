@@ -1465,6 +1465,10 @@ jobs:
                 fi
                 _out="$(patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_u" 2>&1)" || true
                 if echo "$_out" | grep -qE 'FAILED|hunk ignored|can.t find file'; then
+                  _alt="${GITHUB_WORKSPACE:-$PWD}/patches/adapted-11.18/${_up%.patch}-proton11.patch"
+                  if [ -f "$_alt" ] && patch -p1 --batch --forward --no-backup-if-mismatch < "$_alt" >/dev/null 2>&1; then
+                    echo "OK  : $(basename "$_alt") 已应用（proton 11.0 布局变体）"; continue
+                  fi
                   echo "SKIP: $_up 不兼容"; continue
                 fi
                 patch -p1 --batch --forward --no-backup-if-mismatch < "$_u" >/dev/null 2>&1 && echo "OK: $_up" || echo "SKIP: $_up 失败"
@@ -3808,8 +3812,13 @@ jobs:
                 fi
                 _out="$(patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_u" 2>&1)" || true
                 if echo "$_out" | grep -qE 'FAILED|hunk ignored|can.t find file'; then
-                  echo "SKIP: $_up 与当前源码不兼容（hunk 打不上）→ 跳过"
-                  echo "$_out" | grep -E 'FAILED|hunk ignored' | head -3 || true
+                  _alt="${GITHUB_WORKSPACE:-$PWD}/patches/adapted-11.18/${_up%.patch}-proton11.patch"
+                  if [ -f "$_alt" ] && patch -p1 --batch --forward --no-backup-if-mismatch < "$_alt" >/dev/null 2>&1; then
+                    echo "OK  : $(basename "$_alt") 已应用（proton 11.0 布局变体）"
+                  else
+                    echo "SKIP: $_up 与当前源码不兼容（hunk 打不上）→ 跳过"
+                    echo "$_out" | grep -E 'FAILED|hunk ignored' | head -3 || true
+                  fi
                 elif patch -p1 --batch --forward --no-backup-if-mismatch < "$_u" >/dev/null 2>&1; then
                   echo "OK  : $_up 已应用"
                 else
