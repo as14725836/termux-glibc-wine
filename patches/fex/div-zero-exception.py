@@ -57,7 +57,18 @@ else:
     print("  SignalDelegator.h 增加 FAULT_SIGFPE")
 
 # 2) Map FAULT_SIGFPE to EXCEPTION_INT_DIVIDE_BY_ZERO on Windows.
+#    Both the synchronous-fault reconstruction path and the guest-exception path
+#    must understand FAULT_SIGFPE.
 p = "Source/Windows/Common/Exception.h"
+patch_once(
+    p,
+    """  switch (Fault.Signal) {
+  case FEXCore::Core::FAULT_SIGILL: Record.ExceptionCode = EXCEPTION_ILLEGAL_INSTRUCTION; break;""",
+    """  switch (Fault.Signal) {
+  case FEXCore::Core::FAULT_SIGFPE: Record.ExceptionCode = EXCEPTION_INT_DIVIDE_BY_ZERO; break;
+  case FEXCore::Core::FAULT_SIGILL: Record.ExceptionCode = EXCEPTION_ILLEGAL_INSTRUCTION; break;""",
+    "Windows ReconstructExceptionRecordFromSynchronousFault 映射 FAULT_SIGFPE",
+)
 patch_once(
     p,
     """  switch (Fault.Signal) {
@@ -68,20 +79,15 @@ patch_once(
     "Windows HandleGuestException 映射 FAULT_SIGFPE",
 )
 
-# 3) Route FAULT_SIGFPE to the SIGILL stub (host hlt) so Windows WOW64 catches it
-#    and HandleGuestException rewrites it to EXCEPTION_INT_DIVIDE_BY_ZERO.
+# 3) Validate that JIT Break routes Op->Reason.Signal generically.
+#    (Newer FEX arm64ec branches no longer have the per-signal SIGILL switch.)
 p = "FEXCore/Source/Interface/Core/JIT/MiscOps.cpp"
-patch_once(
-    p,
-    """  switch (Op->Reason.Signal) {
-  case Core::FAULT_SIGILL:
-    ldr(TMP1, STATE, offsetof(FEXCore::Core::CpuStateFrame, Pointers.GuestSignal_SIGILL));""",
-    """  switch (Op->Reason.Signal) {
-  case Core::FAULT_SIGFPE:
-  case Core::FAULT_SIGILL:
-    ldr(TMP1, STATE, offsetof(FEXCore::Core::CpuStateFrame, Pointers.GuestSignal_SIGILL));""",
-    "JIT Break 路由 FAULT_SIGFPE",
-)
+s = read(p)
+if ".Signal = Op->Reason.Signal" in s and "Pointers.GuestSignal_SynchronousFault" in s:
+    print("  JIT Break 已通用路由 Signal（无需补丁）")
+else:
+    print("::error::JIT Break 不是预期的通用信号路由（%s）" % p)
+    sys.exit(1)
 
 # 4) Declare the divisor-zero helper.
 p = "FEXCore/Source/Interface/Core/OpcodeDispatcher.h"
@@ -125,7 +131,7 @@ helper = """void OpDispatchBuilder::CheckDivisorZero(OpcodeArgs, Ref Divisor, Op
     .Signal = SIGFPE,
     .TrapNumber = X86State::X86_TRAPNO_DE,
     .si_code = 1, // FPE_INTDIV
-  });
+  }, GetRelocatedPC(Op, -Op->InstSize));
 
   SetCurrentCodeBlock(ContinueBlock);
   StartNewBlock();
@@ -221,6 +227,6 @@ write(p, s)
 # Validate all edits are present.
 assert "FAULT_SIGFPE" in read("FEXCore/include/FEXCore/Core/SignalDelegator.h")
 assert "FAULT_SIGFPE" in read("Source/Windows/Common/Exception.h")
-assert "case Core::FAULT_SIGFPE:" in read("FEXCore/Source/Interface/Core/JIT/MiscOps.cpp")
+assert ".Signal = Op->Reason.Signal" in read("FEXCore/Source/Interface/Core/JIT/MiscOps.cpp")
 assert "CheckDivisorZero(Op, Divisor, Size);" in read(p)
 print("FEX DIV0->#DE 补丁应用成功")
