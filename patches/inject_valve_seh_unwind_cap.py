@@ -16,11 +16,16 @@ the protected game's own exception logic still runs. Only if nobody handles it
 do we resume the faulting instruction for guard pages (Wine clears VPROT_GUARD
 before raising STATUS_GUARD_PAGE_VIOLATION, so a retry is the correct one-shot
 guard-page semantics), and abort otherwise.
+v5: do not treat a repeated EstablisherFrame as a stall.  For a frameless
+x86_64 function Wine reports the current RSP as EstablisherFrame, which is
+legitimately equal to the caller SP returned by the previous unwinder step;
+the v4 check aborted the unwind of an ordinary C++ exception (e06d7363) from
+the protected executable.  Detect only when both PC and SP fail to advance.
 """
 import sys
 from pathlib import Path
 
-MARK = 'WINE_SEH_UNWIND_LOOP_CAP_V4'
+MARK = 'WINE_SEH_UNWIND_LOOP_CAP_V5'
 CAP = 4096
 STUCK_LIMIT = 3
 STALL = (
@@ -40,10 +45,7 @@ STALL = (
     '        }\n'
     '        break;\n'
 )
-
-
-
-def build_loop_new():
+def build_loop_new(pc, sp):
     return (
         '    for (;;)\n'
         '    {\n'
@@ -52,57 +54,46 @@ def build_loop_new():
         '            ERR( "seh unwind loop: too many frames, aborting\\n" );\n'
         + STALL +
         '        }\n'
-        '        if (last_pc && (ULONG64)(ULONG_PTR)dispatch.ControlPc == last_pc)\n'
+        '        /* EstablisherFrame is the current frame base, not the caller SP:\n'
+        '           a frameless x86_64 frame legitimately returns the same value\n'
+        '           as the previous frame unwound SP.  Detect a loop only when\n'
+        '           the complete unwinder state (PC and SP) fails to advance. */\n'
+        '        if (have_state && ' + pc + ' == last_pc && ' + sp + ' == last_sp)\n'
         '        {\n'
-        '            if (++stuck_pc > ' + str(STUCK_LIMIT) + ')\n'
+        '            if (++stuck_state > ' + str(STUCK_LIMIT) + ')\n'
         '            {\n'
-        '                WARN( "seh unwind loop: pc not advancing at %p (%u frames)\\n",\n'
-        '                      (void *)dispatch.ControlPc, unwind_count );\n'
+        '                WARN( "seh unwind loop: pc/sp not advancing at %p sp %I64x (%u frames)\\n",\n'
+        '                      (void *)' + pc + ', (ULONG64)' + sp + ', unwind_count );\n'
         + STALL +
         '            }\n'
         '        }\n'
         '        else\n'
         '        {\n'
-        '            stuck_pc = 0;\n'
-        '            last_pc = (ULONG64)(ULONG_PTR)dispatch.ControlPc;\n'
+        '            stuck_state = 0;\n'
         '        }\n'
+        '        last_pc = ' + pc + ';\n'
+        '        last_sp = (ULONG64)' + sp + ';\n'
+        '        have_state = TRUE;\n'
         '        if (unwind_count == 64)\n'
         '            WARN( "seh unwind cap active: %u frames at pc %p\\n", unwind_count,\n'
-        '                  (void *)dispatch.ControlPc );\n'
+        '                  (void *)' + pc + ' );\n'
         '        status = virtual_unwind( UNW_FLAG_EHANDLER,'
     )
-
-
 def build_done_new(sp):
     return (
         '    unwind_done:\n'
         '        if (!dispatch.EstablisherFrame) break;\n'
-        '        if (unwind_count > 1 && (ULONG64)dispatch.EstablisherFrame <= last_frame)\n'
-        '        {\n'
-        '            WARN( "seh unwind loop: frame stopped progressing (%I64x <= %I64x)\\n",\n'
-        '                  (ULONG64)dispatch.EstablisherFrame, last_frame );\n'
-        + STALL +
-        '        }\n'
-        '        if ((ULONG64)dispatch.EstablisherFrame == last_frame && (ULONG64)' + sp + ' == last_sp)\n'
-        '        {\n'
-        '            WARN( "seh unwind loop: repeated frame %I64x sp %I64x\\n",\n'
-        '                  (ULONG64)dispatch.EstablisherFrame, (ULONG64)' + sp + ' );\n'
-        + STALL +
-        '        }\n'
-        '        last_frame = (ULONG64)dispatch.EstablisherFrame;\n'
-        '        last_sp = (ULONG64)' + sp + ';\n'
     )
-
-
 def vars_for(kind):
     follow = (
-        '    ULONG64 last_frame = 0, last_sp = 0, last_pc = 0; /* ' + MARK + ' */\n'
-        '    unsigned int unwind_count = 0, stuck_pc = 0;\n'
-        '    BOOL teb_tried = FALSE;\n'
+        '    ULONG64 last_sp = 0; /* ' + MARK + ' */\n'
+        '    ULONG_PTR last_pc = 0;\n'
+        '    unsigned int unwind_count = 0, stuck_state = 0;\n'
+        '    BOOL have_state = FALSE, teb_tried = FALSE;\n'
     )
     if kind in ('arm64ec', 'arm64'):
-        return follow, 'context.Sp'
-    return follow, 'context.Rsp'
+        return follow, 'context.Pc', 'context.Sp'
+    return follow, 'context.Rip', 'context.Rsp'
 
 
 def cap_file(path, kind):
@@ -114,7 +105,7 @@ def cap_file(path, kind):
         var_old = '    NTSTATUS status;\n    ULONG_PTR frame;\n    DWORD res;\n'
     else:
         var_old = '    NTSTATUS status;\n    ULONG_PTR frame, nested_frame;\n    DWORD res;\n'
-    follow, sp = vars_for(kind)
+    follow, pc, sp = vars_for(kind)
     i = src.find(marker)
     if i < 0:
         return 'no-match:func'
@@ -125,7 +116,7 @@ def cap_file(path, kind):
     loop_old = '    for (;;)\n    {\n        status = virtual_unwind( UNW_FLAG_EHANDLER,'
     if loop_old not in src:
         return 'no-match:loop'
-    src = src.replace(loop_old, build_loop_new(), 1)
+    src = src.replace(loop_old, build_loop_new(pc, sp), 1)
     done_old = '    unwind_done:\n        if (!dispatch.EstablisherFrame) break;\n'
     if done_old not in src:
         return 'no-match:done'
