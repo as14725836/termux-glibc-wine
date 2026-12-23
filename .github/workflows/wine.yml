@@ -1563,14 +1563,14 @@ jobs:
           cd "${WINE_SOURCE_DIR}/source"
           _P="${GITHUB_WORKSPACE}/patches"
           if [ -f dlls/evr/evr.c ]; then
-            python3 -B "$_P/apply_wine_evr_fixes.py" .. || echo "WARN: evr-input-format inject"
+            python3 -B "$_P/apply_wine_evr_fixes.py" "$PWD" || echo "WARN: evr-input-format inject"
           else
             echo "WARN: dlls/evr/evr.c missing, skip evr-input-format inject"
           fi
-          python3 "$_P/wow64/fix_evr_dxva2.py" .. || echo "WARN: evr-dxva2 inject"
-          python3 "$_P/wow64/fix_evr_mf_samples.py" .. || echo "WARN: evr-mf-samples inject"
-          python3 "$_P/wow64/fix_evr_mf_mixer_cpu.py" .. || echo "WARN: evr-mf-mixer-cpu inject"
-          python3 "$_P/wow64/fix_d3d9_stretchrect_sysmem.py" .. || echo "WARN: d3d9-stretch-sysmem inject"
+          python3 "$_P/wow64/fix_evr_dxva2.py" "$PWD" || echo "WARN: evr-dxva2 inject"
+          python3 "$_P/wow64/fix_evr_mf_samples.py" "$PWD" || echo "WARN: evr-mf-samples inject"
+          python3 "$_P/wow64/fix_evr_mf_mixer_cpu.py" "$PWD" || echo "WARN: evr-mf-mixer-cpu inject"
+          python3 "$_P/wow64/fix_d3d9_stretchrect_sysmem.py" "$PWD" || echo "WARN: d3d9-stretch-sysmem inject"
       # ============================================================
       # winex11 虚拟桌面（as14725836/wine@7cc6cb88 + 245b18a，所有分支）
       # 1) 桌面窗口不再被误判为全屏，保留标题栏与最小化/最大化/关闭按钮；
@@ -1793,9 +1793,9 @@ jobs:
               echo "SKIP: $_up 应用失败 → 跳过"
             fi
           done
-          python3 "$GITHUB_WORKSPACE/patches/apply_qasf_decoded_types.py" . || echo "WARN: qasf decoded types skipped"
-          python3 "$GITHUB_WORKSPACE/patches/apply_qasf_reader_fixes.py" . || echo "WARN: qasf reader fixes skipped"
-          python3 "$GITHUB_WORKSPACE/patches/apply_video_sample_types.py" . || echo "WARN: video sample types skipped"
+          python3 "$GITHUB_WORKSPACE/patches/apply_qasf_decoded_types.py" . || exit 1
+          python3 "$GITHUB_WORKSPACE/patches/apply_qasf_reader_fixes.py" . || exit 1
+          python3 "$GITHUB_WORKSPACE/patches/apply_video_sample_types.py" . || exit 1
           echo "adapted-11.18 self-check: colour.c=$(ls dlls/quartz/colour.c 2>/dev/null || echo MISSING) dns=$(grep -c init_dns_config dlls/ntdll/unix/loader.c 2>/dev/null || echo 0)"
           if find . -name '*.rej' | head -1 | grep -q .; then echo 'WARN: 存在 .rej 文件:'; find . -name '*.rej' | head -5; fi
 
@@ -2166,8 +2166,8 @@ jobs:
           python3 "$GITHUB_WORKSPACE/patches/wow64/inject_decoder_registrations.py" "$PWD" || echo "WARN: decoder-reg inject"
 
           # DXVA2 / EVR 视频下采样补口（依赖 fix_evr_dxva2 生成的转换函数）
-          bash "$GITHUB_WORKSPACE/patches/wow64/apply_dxva2_downscale.sh" "$PWD" || echo "WARN: dxva2 downscale skipped"
-          bash "$GITHUB_WORKSPACE/patches/wow64/apply_video_downscale.sh" "$PWD" || echo "WARN: video downscale skipped"
+          bash "$GITHUB_WORKSPACE/patches/wow64/apply_dxva2_downscale.sh" "$PWD" || exit 1
+          bash "$GITHUB_WORKSPACE/patches/wow64/apply_video_downscale.sh" "$PWD" || exit 1
 
           # MediaFoundation byte stream handler：默认优先 GStreamer
           python3 "$GITHUB_WORKSPACE/patches/wow64/inject_gst_priority.py" "$PWD" || echo "WARN: gst-priority inject"
