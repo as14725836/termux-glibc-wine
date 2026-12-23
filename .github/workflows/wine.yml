@@ -678,6 +678,14 @@ jobs:
           # ---- [Termux patch] FEX stats 文件改到 /data/data/com.termux/files/usr/tmp（不再用 /dev/shm）----
           python3 "${GITHUB_WORKSPACE}/patches/fex/termux-shm-dir.py" /opt/fex-src
 
+          # ---- [Termux patch] x86 DIV/IDIV 除数为 0 时必须抛 #DE / EXCEPTION_INT_DIVIDE_BY_ZERO ----
+          # ARM64 的 udiv/sdiv 除零不陷入（返回 0），FEX 原实现直接静默继续执行。
+          # Enigma 等壳用 div eax(0) 触发除零测试；不抛异常会被判定为模拟器并退出。
+          if [ -f "${GITHUB_WORKSPACE}/patches/fex/div-zero-exception.py" ]; then
+            echo "=== [Termux patch] FEX DIV/IDIV 除零 -> FAULT_SIGFPE (Windows #DE) ==="
+            python3 "${GITHUB_WORKSPACE}/patches/fex/div-zero-exception.py" /opt/fex-src
+          fi
+
           # ---- [termux-align] wine <-> libwow64fex WOW64 bridge interface alignment ----
           if [ -f "${GITHUB_WORKSPACE}/patches/fex/wow64-bridge-bytes.py" ]; then
             python3 "${GITHUB_WORKSPACE}/patches/fex/wow64-bridge-bytes.py" /opt/fex-src \
