@@ -1380,13 +1380,177 @@ jobs:
               ;;
           esac
           echo "imopara2 self-check: $(grep -c 'ignoring fatal init failure' dlls/ntdll/loader.c 2>/dev/null || echo 0)"
-      - name: 应用 MF 播放修复（音频补充、分配器重试、EVR 追帧）
+      - name: 应用 MF 播放修复（音频补充、分配器重试、EVR 追帧）及 DWProton 定时器与解码器修复
         shell: bash
         run: |
           set -euo pipefail
           SRC="${WINE_SOURCE_DIR}/source"
           python3 "$GITHUB_WORKSPACE/patches/check_wine_version.py" "$SRC"
-          python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" --mf-only "$SRC"
+          [ -d "$SRC/dlls/mf" ] || { echo "ERROR: Wine media source directory missing: $SRC" >&2; exit 1; }
+          python3 "$GITHUB_WORKSPACE/patches/remove_evr_window_dumps.py" "$SRC"
+          # 7f6cee7b EVR 预缓冲启动顺序，b9564dd0 WineD3D GL 等待上限
+          python3 "$GITHUB_WORKSPACE/patches/apply_evr_gl_wait.py" "$SRC"
+          python3 "$GITHUB_WORKSPACE/patches/apply_vmr_imagesync.py" "$SRC"
+          python3 "$GITHUB_WORKSPACE/patches/apply_media_playback_fixes.py" "$SRC"
+          python3 "$GITHUB_WORKSPACE/patches/apply_dwproton_timer_decoder.py" "$SRC"
+      - name: 应用 winegstreamer 动态视频尺寸修复（9c3f05c，所有构建分支）
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="${WINE_SOURCE_DIR}/source"
+          [ -d "$SRC/dlls/winegstreamer" ] || {
+            echo "ERROR: winegstreamer 源码目录不存在: $SRC" >&2; exit 1;
+          }
+          # Equivalent to as14725836/wine@9c3f05cd80004527b3d633cbdf72caa18ecc7445.
+          _out="$(python3 "$GITHUB_WORKSPACE/patches/inject_winegstreamer_videoscale.py" "$SRC")" || {
+            printf '%s\n' "$_out"; exit 1;
+          }
+          printf '%s\n' "$_out"
+          _res="$(printf '%s\n' "$_out" | tail -n 1)"
+          case "$_res" in
+            injected|already) echo "OK: winegstreamer videoscale 9c3f05c: $_res" ;;
+            not-applicable)
+              echo "::warning::此旧版本没有 wg_parser.c 视频处理链，9c3f05c 不适用。"
+              ;;
+            *) echo "ERROR: winegstreamer videoscale 修复未完成: $_res" >&2; exit 1 ;;
+          esac
+      - name: 应用 DDraw Zink/Turnip -> GDI 播放修复（所有构建分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          [ -n "$SRC" ] || { echo "SKIP: Wine 源码目录未记录"; exit 0; }
+          _inj="${GITHUB_WORKSPACE}/patches/inject_ddraw_zink_gdi.py"
+          if [ ! -f "$_inj" ]; then
+            echo "ERROR: 注入脚本缺失: $_inj" >&2; exit 1
+          fi
+          _out="$(python3 "$_inj" "$SRC" 2>&1)" || _out="failed"
+          printf '%s\n' "$_out"
+          _res="$(printf '%s\n' "$_out" | tail -n 1)"
+          case "$_res" in
+            injected) echo "OK: DDraw Zink/Turnip GDI 修复已注入" ;;
+            already)  echo "OK(already): DDraw Zink/Turnip GDI 修复已存在" ;;
+            skip)
+              echo "WARN: 当前源码布局与 DDraw GDI 修复不兼容，已跳过（未改动任何文件）"
+              echo "      详见上方 anchor 诊断；此分支将不带该播放修复。"
+              ;;
+            *) echo "ERROR: DDraw GDI 修复注入失败: $_res" >&2; exit 1 ;;
+          esac
+          if [ "$_res" != skip ]; then
+            python3 "$GITHUB_WORKSPACE/patches/apply_ddraw_gdi_overlay.py" "$SRC"
+          fi
+      - name: 应用 Siglus WMP 视频播放补丁（版本自适应/幂等）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          python3 "$GITHUB_WORKSPACE/patches/apply_wmp_siglus.py" "$SRC" > /tmp/wmp_patch.log 2>&1 || true
+          cat /tmp/wmp_patch.log
+          _res="$(tail -1 /tmp/wmp_patch.log)"
+          echo "Siglus WMP patch: $_res"
+          case "$_res" in
+            applied|already|partial:*|skip:*) ;;
+            *) echo "::warning::Siglus WMP patch: unexpected result: $_res" ;;
+          esac
+      - name: Apply ntdll RtlLengthSid NULL guard patch (universal/idempotent)
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          _res="$(python3 "${GITHUB_WORKSPACE}/patches/inject_rtllengthsid_null.py" "$SRC/dlls/ntdll/sec.c" 2>&1 | tail -1)"
+          echo "RtlLengthSid NULL guard: $_res"
+          case "$_res" in
+            injected|already|skip:*) ;;
+            *) echo "WARN: unexpected RtlLengthSid result: $_res" ;;
+          esac
+      - name: 实现 D2D DeviceContext 多线程选项
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          echo "Wine source: $SRC"
+          _opt_out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_d2d1_device_context_options.py" "$SRC" | tail -1)"
+          echo "d2d1 device context options: $_opt_out"
+          case "$_opt_out" in
+            injected|already|skip) ;;
+            *) echo "ERROR: d2d1 device context options injection failed: $_opt_out" >&2; exit 1 ;;
+          esac
+      - name: 降低 D2D DrawGeometry stroke style FIXME 噪音
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          echo "Wine source: $SRC"
+          _d2d_out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_d2d1_draw_geometry_stroke_style.py" "$SRC" | tail -1)"
+          echo "d2d1 stroke style: $_d2d_out"
+          case "$_d2d_out" in
+            injected|already|skip) ;;
+            *) echo "ERROR: d2d1 stroke style injection failed: $_d2d_out" >&2; exit 1 ;;
+          esac
+      - name: 应用 WinExec 不等待 input idle（as14725836/wine 修复）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          echo "Wine source: $SRC"
+          # Windows 的 WinExec 创建进程后立即返回；Wine 额外调用
+          # WaitForInputIdle(hProcess, 30000)，会让启动器 WinExec 后立刻
+          # 通过命名共享节与子进程握手的程序死锁到子进程轮询超时。
+          _out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_winexec_no_input_idle.py" "$SRC" | tail -1)"
+          echo "WinExec no input-idle: $_out"
+          case "$_out" in
+            injected|already) ;;
+            skip)
+              echo "WARN: WinExec injection skipped (anchor not found); patch NOT applied" >&2
+              ;;
+            *) echo "ERROR: WinExec patch failed: $_out" >&2; exit 1 ;;
+          esac
+      - name: 应用 cabinet Compression API（已有实现自动跳过）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          # as14725836/wine@83b3bc9；保留分支已有实现，仅补齐缺失项。
+          python3 "${GITHUB_WORKSPACE}/patches/inject_cabinet_compressapi.py" "$SRC"
+      - name: 同步 Wine 11.6 ICU 导出层（Wine < 10.20 分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          echo "Wine source: $SRC"
+          # wine-11.6 (6e073d28dee3) 的 ICU 是 C++ 实现（libs/icucommon + libs/icui18n），
+          # 需要 Wine 11.x 的 C++/PE 工具链；<=10.20 的树没有该工具链，
+          # 因此这里同步 11.6 的完整导出表（1059 项）+ --prefer-native stub 形态，
+          # 并给 9.0/10.0 系补上 configure 注册。>=10.20 的树脚本内自动 skip。
+          python3 "${GITHUB_WORKSPACE}/patches/inject_wine_icu_spec.py" "$SRC"
+      - name: 安装 AdvHD 所需的最小 ICU 实现（Wine < 10.20 分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          echo "Wine source: $SRC"
+          # AdvHD/AdvHD_chs/AdvHD_new 只导入 9 个 ICU 符号；
+          # 用 UTF-16 code-point 迭代的最小实现替代完整 ICU。
+          python3 "${GITHUB_WORKSPACE}/patches/inject_icu_mini.py" "$SRC"
+      - name: 修复 UISettings 事件注册导致的闪退（所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          echo "Wine source: $SRC"
+          # C++/WinRT 注册 ColorValuesChanged/TextScaleFactorChanged 时，
+          # 旧 Wine 返回 E_NOTIMPL 会被转成 C++ 异常导致游戏退出。
+          # 脚本仅修补 E_NOTIMPL 与 IAgileObject 查询，已修复的树自动 skip。
+          python3 "${GITHUB_WORKSPACE}/patches/inject_uisettings_agile_color.py" "$SRC"
+      - name: wow64 跳过 Themida 特权指令（所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          echo "Wine source: $SRC"
+          # Themida 加壳在 wow64 下反复触发特权指令异常导致卡死；
+          # 在 Wow64RaiseException 中直接步进跳过明确的特权指令。
+          python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_skip_priv.py" "$SRC"
       # ============================================================
       # EVR 视频修复（as14725836/wine 最近 11 个 EVR 提交，所有分支）
       # evr.c 输入格式白名单 + dxva2/mf-samples/mixer-cpu/d3d9 修复，
@@ -1629,6 +1793,9 @@ jobs:
               echo "SKIP: $_up 应用失败 → 跳过"
             fi
           done
+          python3 "$GITHUB_WORKSPACE/patches/apply_qasf_decoded_types.py" . || echo "WARN: qasf decoded types skipped"
+          python3 "$GITHUB_WORKSPACE/patches/apply_qasf_reader_fixes.py" . || echo "WARN: qasf reader fixes skipped"
+          python3 "$GITHUB_WORKSPACE/patches/apply_video_sample_types.py" . || echo "WARN: video sample types skipped"
           echo "adapted-11.18 self-check: colour.c=$(ls dlls/quartz/colour.c 2>/dev/null || echo MISSING) dns=$(grep -c init_dns_config dlls/ntdll/unix/loader.c 2>/dev/null || echo 0)"
           if find . -name '*.rej' | head -1 | grep -q .; then echo 'WARN: 存在 .rej 文件:'; find . -name '*.rej' | head -5; fi
 
@@ -1938,6 +2105,90 @@ jobs:
             echo "zoneinfo self-check:"
             grep -n 'default_tzinfo_dir\[\]\|realpath' dlls/ntdll/unix/system.c 2>/dev/null | head -3 || true
           fi
+      - name: WOW64 / Termux 兼容补丁补充（proton 分支同步）
+        shell: bash
+        run: |
+          set -eu
+          SRC="${WINE_SOURCE_DIR}/source"
+          cd "$SRC"
+
+          # 让 LdrLoadDll/LdrGetDllHandleEx 尊重 UNICODE_STRING.Length，
+          # 避免加壳器传入非 NUL 结尾 DLL 名时被读成带尾随垃圾的路径。
+          _inj="$GITHUB_WORKSPACE/patches/inject_ldrdll_unicode_length.py"
+          if [ -f "$_inj" ] && [ -f dlls/ntdll/loader.c ]; then
+            _out="$(python3 "$_inj" "$PWD" 2>&1)" || _out="error"
+            printf '%s\n' "$_out"
+            _res="$(printf '%s\n' "$_out" | tail -n 1)"
+            case "$_res" in
+              injected|already|skip) echo "OK: LdrLoadDll UNICODE_STRING.Length guard ($_res)" ;;
+              *) echo "WARN: LdrLoadDll UNICODE_STRING.Length guard skipped: $_out" ;;
+            esac
+          fi
+
+          # 屏蔽首次 wineboot 初始化时的 mono/gecko 下载提示（幂等）
+          MONO_GECKO_DISABLE_PY="$GITHUB_WORKSPACE/patches/bruno/optional/disable_mono_gecko_prompt.py"
+          if [ -f "$MONO_GECKO_DISABLE_PY" ]; then
+            _mg_out="$(python3 "$MONO_GECKO_DISABLE_PY" "$PWD" 2>&1)" || _mg_out="error"
+            printf '%s\n' "$_mg_out"
+            case "$_mg_out" in
+              *already\ disabled*|*disabled\ install_addon\ prompt*) echo "OK: mono/gecko prompt disabled" ;;
+              *"not found"*|*"not found;"*|*"signature not found"*) echo "WARN: mono/gecko prompt disable skipped" ;;
+              *) echo "WARN: mono/gecko prompt disable failed: $_mg_out" ;;
+            esac
+          else
+            echo "WARN: mono/gecko prompt-disable script missing"
+          fi
+
+          # wineserver /tmp/.wine-<uid> 在 Android 上不可写：改指 Termux tmp
+          python3 "$GITHUB_WORKSPACE/patches/wow64/fix_termux_wine_tmp.py" "$PWD" || echo "WARN: fix_termux_wine_tmp skipped"
+
+          # WINEVMEMMAXSIZE (Pipetto f9224d6b): idempotent anchor inject
+          if [ -f dlls/ntdll/unix/virtual.c ] && ! grep -q WINEVMEMMAXSIZE dlls/ntdll/unix/virtual.c; then
+            python3 "$GITHUB_WORKSPACE/patches/wow64/inject_vmem_max_size.py" "$PWD" || echo "WARN: vmem inject"
+          fi
+          # Termux: uffd writewatch 禁用 + shm_open -> Termux tmp
+          if [ -f dlls/ntdll/unix/virtual.c ] && ! grep -q 'termux_shm_open' dlls/ntdll/unix/virtual.c; then
+            python3 "$GITHUB_WORKSPACE/patches/wow64/inject_termux_uffd_shm.py" "$PWD" || echo "WARN: uffd/shm inject"
+          fi
+          # noexec: 允许 noexec 分区（/sdcard 等）映射回退 read()
+          if [ -f dlls/ntdll/unix/virtual.c ] && ! grep -q 'noexec relax' dlls/ntdll/unix/virtual.c; then
+            python3 "$GITHUB_WORKSPACE/patches/wow64/inject_noexec_relax.py" "$PWD" || echo "WARN: noexec relax inject"
+          fi
+          # seccomp: 放宽 install_bpf 低地址拒绝 + 测试 mmap 不限地址
+          if [ -f dlls/ntdll/unix/signal_x86_64.c ] && ! grep -q 'seccomp relax' dlls/ntdll/unix/signal_x86_64.c; then
+            python3 "$GITHUB_WORKSPACE/patches/wow64/inject_seccomp_relax.py" "$PWD" || echo "WARN: seccomp relax inject"
+          fi
+
+          python3 "$GITHUB_WORKSPACE/patches/wow64/inject_media_converter_gates.py" "$PWD" || true
+          python3 "$GITHUB_WORKSPACE/patches/wow64/inject_dpi_v2_awareness.py" "$PWD" || true
+          # 解码器注册补全（quartz/l3codecx.ax/colorcnv/mfasfsrcsnk/mfh264enc/
+          # mfmp4srcsnk/msauddecmft/msmpeg2vdec/msvproc/resampledmo/wmadmod）
+          python3 "$GITHUB_WORKSPACE/patches/wow64/inject_decoder_registrations.py" "$PWD" || echo "WARN: decoder-reg inject"
+
+          # DXVA2 / EVR 视频下采样补口（依赖 fix_evr_dxva2 生成的转换函数）
+          bash "$GITHUB_WORKSPACE/patches/wow64/apply_dxva2_downscale.sh" "$PWD" || echo "WARN: dxva2 downscale skipped"
+          bash "$GITHUB_WORKSPACE/patches/wow64/apply_video_downscale.sh" "$PWD" || echo "WARN: video downscale skipped"
+
+          # MediaFoundation byte stream handler：默认优先 GStreamer
+          python3 "$GITHUB_WORKSPACE/patches/wow64/inject_gst_priority.py" "$PWD" || echo "WARN: gst-priority inject"
+
+          # box64 下 SO_PEERCRED/PPid 不可靠 -> 编译期剔除 peercred 反查
+          python3 "$GITHUB_WORKSPACE/patches/wow64/inject_disable_peercred.py" "$PWD" || echo "WARN: no-peercred inject"
+          # 旧 dwproton inproc_sync/ntsync 框架在 box64 下导致 wineserver 崩溃
+          python3 "$GITHUB_WORKSPACE/patches/wow64/inject_disable_ntsync.py" "$PWD" || echo "WARN: no-ntsync inject"
+          # box64 的 epoll_pwait2(-1,...) wrapper 空指针 -> 退回 epoll_wait
+          python3 "$GITHUB_WORKSPACE/patches/wow64/inject_disable_epoll_pwait2.py" "$PWD" || echo "WARN: no-epoll2 inject"
+
+          # box64/FEX 下跳过外部 i386-unix/wine，改由 64 位 wineloader 内部 WoW64 跑 32 位 PE
+          python3 "$GITHUB_WORKSPACE/patches/wow64/inject_preloader_wow64_guard.py" "$PWD" || echo "WARN: wow64-preloader guard inject"
+          # syswow64 为空：Wow64Install 循环与 PreInstall 解耦
+          python3 "$GITHUB_WORKSPACE/patches/wow64/inject_wineboot_wow64_decouple.py" "$PWD" || echo "WARN: wineboot-wow64 decouple inject"
+
+          # winedmo BSF 适配 FFmpeg 8.x ABI（结构不识别时只告警）
+          python3 "$GITHUB_WORKSPACE/patches/fix_winedmo_ffmpeg8.py" "$PWD" || echo "WARN: winedmo ffmpeg8 fix skipped"
+
+          # Wine 11.18+ OpenGL 上下文与客户端指针修复（不适用时只告警）
+          python3 "$GITHUB_WORKSPACE/patches/apply_wine_opengl_fixes.py" "$PWD" || echo "WARN: wine opengl fixes skipped"
       # ============================================================
       # 8.5 box64 指令缓存失效补丁（加壳自解密后需要刷新 JIT）
       # ============================================================
@@ -2856,6 +3107,29 @@ jobs:
           done
           echo "✅ GStreamer ${GSTV} 编译依赖就绪（Cflags=${DEST}，Libs=apt aarch64 桩）"
 
+      - name: 应用 xmobox 用户名 / WMP 音量修复（proton 分支同步）
+        shell: bash
+        run: |
+          set -eux
+          cd "${WINE_SOURCE_DIR}/source"
+          python3 "$GITHUB_WORKSPACE/patches/inject_xmobox_username.py" "$PWD"
+          python3 "$GITHUB_WORKSPACE/patches/apply_wmp_volume.py" "$PWD"
+          python3 "$GITHUB_WORKSPACE/patches/apply_wmp_volume.py" "$PWD" --check
+          python3 "$GITHUB_WORKSPACE/patches/verify_wmp_siglus.py" "$PWD"
+      - name: Wine x86 TLS vector header compatibility（proton 分支同步）
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s "$GITHUB_WORKSPACE/patches/tests" -p 'test_wine_x86_tls_vector_header.py' -v
+          cd "${WINE_SOURCE_DIR}/source"
+          _tlsout="$(python3 "$GITHUB_WORKSPACE/patches/wow64/inject_x86_tls_vector_header.py" "$PWD" 2>&1)" || true
+          printf '%s\n' "$_tlsout"
+          _tlsres="$(printf '%s\n' "$_tlsout" | tail -n 1)"
+          echo "x86 TLS vector header: $_tlsres"
+          case "$_tlsres" in
+            injected|already) echo "OK: x86 TLS vector header ($_tlsres)" ;;
+            *) echo "WARN: x86 TLS vector header not applied: $_tlsres" ;;
+          esac
       - name: Configure ARM64 WOW64
         shell: bash
         env:
@@ -3018,6 +3292,13 @@ jobs:
             -j"${JOBS}" \
             --output-sync=target \
             2>&1 | tee build.log
+      - name: 校验 WMP 播放补丁（编译后）
+        shell: bash
+        run: |
+          set -eux
+          cd "${WINE_SOURCE_DIR}/source"
+          python3 "$GITHUB_WORKSPACE/patches/apply_wmp_volume.py" "$PWD" --check
+          python3 "$GITHUB_WORKSPACE/patches/verify_wmp_siglus.py" "$PWD" --build "${WINE_SOURCE_DIR}/source/build-arm64"
 
       # ============================================================
       # 14.5 失败时上传构建日志
