@@ -67,7 +67,7 @@ new = """void UnlockJITContext() {
       if (++SuspendDoorbellRetries <= 3) {
         NtContinue(&ResumeContext, FALSE);
       }
-      LogMan::Msg::WFmt("FEX: stale WOW64 suspend doorbell after {} NtContinue retries; clearing it", SuspendDoorbellRetries);
+      LogMan::Msg::EFmt("FEX: stale WOW64 suspend doorbell after {} NtContinue retries; clearing it", SuspendDoorbellRetries);
       *CpuArea->SuspendDoorbell = 0;
       SuspendDoorbellRetries = 0;
     }
