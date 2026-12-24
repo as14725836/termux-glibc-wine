@@ -476,6 +476,15 @@ jobs:
             python3 "${GITHUB_WORKSPACE}/patches/fex/div-zero-exception.py" /opt/fex-src
           fi
 
+          # ---- [Termux patch] 防止陈旧 SuspendDoorbell 造成无限 NtContinue ----
+          # 旧版 Wine ARM64 可能不会消费 FEX 的 SuspendDoorbell，导致
+          # UnlockJITContext 在同一原生上下文反复 NtContinue。保留正常协作式
+          # 挂起流程，仅对连续未消费的陈旧门铃设置有界回退。
+          if [ -f "${GITHUB_WORKSPACE}/patches/fex/suspend-doorbell-loop.py" ]; then
+            echo "=== [Termux patch] FEX WOW64 stale SuspendDoorbell loop guard ==="
+            python3 "${GITHUB_WORKSPACE}/patches/fex/suspend-doorbell-loop.py" /opt/fex-src
+          fi
+
           # ---- [Termux patch] FEX-2608 那代的 legacy 路径：给 stats 文件补上真实大小 ----
           # Wine 下 CreateFileA() 建出来的是 0 字节文件，NtCreateSection 只在内存里映射，
           # 文件大小永远是 0 -> MangoHud 读到“空文件”。新版（>=2609）已无此路径，会自动跳过。

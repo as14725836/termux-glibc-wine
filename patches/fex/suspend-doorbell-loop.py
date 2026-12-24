@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Bound FEX WOW64's suspend-doorbell NtContinue retry loop.
+
+Older Wine ARM64 builds can leave SuspendDoorbell set after NtContinue returns
+to the RtlCaptureContext call site in UnlockJITContext().  FEX then captures the
+same native context and calls NtContinue again forever, which appears as a
+thread that only logs NtContinue while the guest stops making progress.
+
+Keep the normal cooperative-suspend hand-off intact.  Only after the same
+thread has repeatedly returned to this helper without Wine consuming the
+doorbell, clear the stale value so execution can continue.
+
+Usage: python3 suspend-doorbell-loop.py <fex-source-root>
+"""
+import io
+import os
+import sys
+
+ROOT = sys.argv[1] if len(sys.argv) > 1 else "/opt/fex-src"
+REL = "Source/Windows/WOW64/Module.cpp"
+MARKER = "FEX_STALE_SUSPEND_DOORBELL_GUARD"
+
+
+def read(path):
+    with io.open(os.path.join(ROOT, path), encoding="utf-8", errors="replace") as handle:
+        return handle.read()
+
+
+def write(path, text):
+    with io.open(os.path.join(ROOT, path), "w", encoding="utf-8", newline="") as handle:
+        handle.write(text)
+
+
+source = read(REL)
+if MARKER in source:
+    print("  WOW64 suspend-doorbell loop guard already present")
+    sys.exit(0)
+
+old = """void UnlockJITContext() {
+  CHPE_V2_CPU_AREA_INFO* CpuArea = GetTLS().CpuArea();
+  CpuArea->InSimulation = 0;
+  if (*CpuArea->SuspendDoorbell) {
+    CONTEXT ResumeContext;
+    RtlCaptureContext(&ResumeContext);
+    if (*CpuArea->SuspendDoorbell) {
+      NtContinue(&ResumeContext, FALSE);
+    }
+  }
+}
+"""
+
+new = """void UnlockJITContext() {
+  CHPE_V2_CPU_AREA_INFO* CpuArea = GetTLS().CpuArea();
+  CpuArea->InSimulation = 0;
+
+  // FEX_STALE_SUSPEND_DOORBELL_GUARD
+  // NtContinue normally consumes a pending cooperative suspend and does not
+  // return here. Some Wine ARM64 builds can return to the captured context
+  // without clearing the doorbell, causing an endless NtContinue loop at this
+  // exact native PC. Preserve the normal hand-off, but bound the retries and
+  // discard a stale doorbell so the guest can make progress.
+  static thread_local uint32_t SuspendDoorbellRetries {};
+  if (*CpuArea->SuspendDoorbell) {
+    CONTEXT ResumeContext;
+    RtlCaptureContext(&ResumeContext);
+    if (*CpuArea->SuspendDoorbell) {
+      if (++SuspendDoorbellRetries <= 3) {
+        NtContinue(&ResumeContext, FALSE);
+      }
+      LogMan::Msg::WFmt("FEX: stale WOW64 suspend doorbell after {} NtContinue retries; clearing it", SuspendDoorbellRetries);
+      *CpuArea->SuspendDoorbell = 0;
+      SuspendDoorbellRetries = 0;
+    }
+  } else {
+    SuspendDoorbellRetries = 0;
+  }
+}
+"""
+
+if old not in source:
+    print("::error::UnlockJITContext anchor not found in %s" % REL)
+    sys.exit(1)
+
+write(REL, source.replace(old, new, 1))
+print("  WOW64 UnlockJITContext stale suspend-doorbell guard applied")
+print("FEX suspend-doorbell loop guard applied successfully")
