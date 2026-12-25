@@ -1948,6 +1948,19 @@ jobs:
 
           echo "============================================"
           echo "Applying Termux patches"
+          if [ "$BUILD_TYPE" = proton ]; then
+            ddag="$GITHUB_WORKSPACE/patches/proton-ntdll-ddag.patch"
+            if git apply --reverse --check "$ddag" 2>/dev/null; then
+              echo "ntdll DDAG patch already applied"
+            elif git apply --check "$ddag" 2>/dev/null; then
+              git apply "$ddag"
+            elif [[ "$(git rev-parse HEAD)" == e6a370ff7db* ]]; then
+              echo "::error::DDAG patch mismatch on reviewed Proton revision"
+              exit 1
+            else
+              echo "::warning::Skipping DDAG patch on different loader implementation"
+            fi
+          fi
           echo "============================================"
 
           TERMUX_TMP="${TERMUX_TMP}"

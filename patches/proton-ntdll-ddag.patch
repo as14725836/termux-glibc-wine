@@ -1,0 +1,26 @@
+--- a/dlls/ntdll/loader.c
++++ b/dlls/ntdll/loader.c
+@@ -881,8 +881,10 @@
+     if (!mark) return NULL;
+
+-    for (entry = mark->Next; entry != mark; entry = entry->Next)
++    /* The tail is a dependency too, not a sentinel. */
++    for (entry = mark->Next; ; entry = entry->Next)
+     {
+         LDR_DEPENDENCY *dep = CONTAINING_RECORD( entry, LDR_DEPENDENCY, dependency_to_entry );
+         if (dep->dependency_to == to && dep->dependency_from == from) return dep;
++        if (entry == mark) break;
+     }
+
+@@ -951,5 +953,10 @@
+         entry = entry->Next;
+         dep = CONTAINING_RECORD( entry, LDR_DEPENDENCY, dependency_to_entry );
+-        assert( dep->dependency_from == node );
++        if (dep->dependency_from != node)
++        {
++            ERR( "DDAG owner mismatch: node %p entry %p owner %p target %p\n",
++                 node, entry, dep->dependency_from, dep->dependency_to );
++            return STATUS_INVALID_IMAGE_FORMAT;
++        }
+         if ((status = callback( dep->dependency_to, context ))) break;
+     } while (entry != node->Dependencies.Tail);
