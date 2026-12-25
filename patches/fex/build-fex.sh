@@ -140,8 +140,18 @@ if [[ ${FEX_OFFICIAL_PATCHES:-false} != true ]]; then
       || echo "WARN: wow64 bridge alignment patch not applied (FEX layout changed?)"
   fi
 
+  # ---- [termux-align] wine syscall 编号：跳过 Ntdll*WindowProc_*/NtCurrentTeb ----
+  # FEX 的 ParseWineSyscallNumbers() 按“Nt* 导出按 RVA 排序后的下标 = syscall id”推算
+  # wine 的 syscall 编号；但 wine 的 ntdll 多导出了 4 个以 Nt 开头却不是 syscall 的
+  # 窗口过程桩（NtdllDefWindowProc_A/W、NtdllDialogWndProc_A/W，RVA 排在所有真
+  # syscall 之前），导致编号整体 +4：
+  #   NtAllocateVirtualMemory 0x18->0x1c、NtContinue 0x43->0x47、
+  #   NtProtectVirtualMemory 0x50->0x54、NtRaiseException 0xcf->0xd3
+  if [ -f "${GITHUB_WORKSPACE}/patches/fex/wine-syscall-numbers.py" ]; then
+    python3 "${GITHUB_WORKSPACE}/patches/fex/wine-syscall-numbers.py" /opt/fex-src \
+      || { echo "::error::wine syscall-id filter 补丁未应用"; exit 1; }
+  fi
 fi
-
 build_dll() (
   local dir=$1 triple=$2 target=$3 dll="Bin/lib${3}.dll"
   mkdir -p "$dir"
