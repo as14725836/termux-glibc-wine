@@ -468,14 +468,6 @@ jobs:
             python3 "${GITHUB_WORKSPACE}/patches/fex/sync-store.py" /opt/fex-src
           fi
 
-          # Full SMC 保留指令校验，不改写应用 JIT 页权限。
-          if grep -q ProtectRWXIntervalsInternal /opt/fex-src/Source/Windows/Common/InvalidationTracker.cpp; then
-            git -C /opt/fex-src apply "${GITHUB_WORKSPACE}/patches/fex/full-smc.patch" || exit 1
-            echo "Applied full SMC page permission fix"
-          else
-            echo "Skipping full SMC patch on legacy tracker"
-          fi
-
           # ---- [Termux patch] x86 DIV/IDIV 除数为 0 时必须抛 #DE / EXCEPTION_INT_DIVIDE_BY_ZERO ----
           # ARM64 的 udiv/sdiv 除零不陷入（返回 0），FEX 原实现直接静默继续执行。
           # Enigma 等壳用 div eax(0) 触发除零测试；不抛异常会被判定为模拟器并退出。
