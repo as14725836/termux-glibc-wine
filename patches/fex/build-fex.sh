@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Shared Wine/Hangover DLL build; standalone CI may provide explicit overrides.
+set -euo pipefail
+JOBS=${FEX_BUILD_JOBS:-8}
+BUILD_TYPE=${FEX_BUILD_TYPE:-Release}
+[[ $JOBS =~ ^[1-9][0-9]*$ ]] || { echo 'Invalid job count'; exit 1; }
+mkdir -p /opt/toolchain-downloads
+if [[ ${FEX_CUSTOM_TOOLCHAIN:-false} == true ]]; then
+  FEX_LLVMMINGW_NAME=${LLVMMINGW_NAME:?}
+  export PATH="/opt/${FEX_LLVMMINGW_NAME}/bin:${PATH}"
+else
+  FEX_LLVMMINGW_TAG="20250920"
+  FEX_LLVMMINGW_NAME="llvm-mingw-${FEX_LLVMMINGW_TAG}-ucrt-ubuntu-22.04-x86_64"
+  FEX_LLVMMINGW_DIR="/opt/${FEX_LLVMMINGW_NAME}"
+
+  if [ ! -d "${FEX_LLVMMINGW_DIR}" ]; then
+    cd /opt
+    ARCHIVE="/opt/toolchain-downloads/fex-${FEX_LLVMMINGW_NAME}.tar.xz"
+    if [ ! -s "$ARCHIVE" ]; then
+      curl -fSL --retry 3 -o "$ARCHIVE" "https://github.com/bylaws/llvm-mingw/releases/download/${FEX_LLVMMINGW_TAG}/${FEX_LLVMMINGW_NAME}.tar.xz"
+    fi
+    tar -xJf "$ARCHIVE"
+  fi
+
+  export PATH="${FEX_LLVMMINGW_DIR}/bin:${PATH}"
+
+  echo "=== FEX 交叉工具链检查 ==="
+
+  for T in \
+    arm64ec-w64-mingw32-clang \
+    arm64ec-w64-mingw32-clang++ \
+    arm64ec-w64-mingw32-dlltool \
+    aarch64-w64-mingw32-clang \
+    aarch64-w64-mingw32-clang++ \
+    aarch64-w64-mingw32-dlltool
+  do
+    printf '%-38s ' "${T}"
+    command -v "${T}" || echo MISSING
+  done
+
+  # ---------- 2) FEX 源码（Hangover 使用的 arm64ec 分支）----------
+fi
+
+if [[ ${FEX_CUSTOM_SOURCE:-false} != true ]]; then
+  rm -rf /opt/fex-src
+
+  git clone \
+    --depth=1 \
+    --branch arm64ec \
+    --recurse-submodules \
+    --shallow-submodules \
+    https://github.com/AndreRH/FEX.git \
+    /opt/fex-src
+
+  cd /opt/fex-src
+
+  if [[ ${FEX_STANDALONE:-false} == true ]]; then
+    echo 'FEX_REPO=AndreRH/FEX' >> "$GITHUB_ENV"
+    echo 'FEX_REF=arm64ec' >> "$GITHUB_ENV"
+  fi
+fi
+cd /opt/fex-src
+if [[ ${FEX_STANDALONE:-false} == true ]]; then
+  echo "LLVMMINGW_NAME=${FEX_LLVMMINGW_NAME}" >> "$GITHUB_ENV"
+  echo "/opt/${FEX_LLVMMINGW_NAME}/bin" >> "$GITHUB_PATH"
+fi
+git rev-parse HEAD
+if [[ ${FEX_OFFICIAL_PATCHES:-false} != true ]]; then
+  git log -1 --oneline || true
+
+  # ---- [Termux patch] FEX stats 文件改到 /data/data/com.termux/files/usr/tmp（不再用 /dev/shm）----
+  python3 "${GITHUB_WORKSPACE}/patches/fex/termux-shm-dir.py" /opt/fex-src
+
+  # ---- [Termux patch] x86 DIV/IDIV 除数为 0 时必须抛 #DE / EXCEPTION_INT_DIVIDE_BY_ZERO ----
+  # ARM64 的 udiv/sdiv 除零不陷入（返回 0），FEX 原实现直接静默继续执行。
+  # Enigma 等壳用 div eax(0) 触发除零测试；不抛异常会被判定为模拟器并退出。
+  if [ -f "${GITHUB_WORKSPACE}/patches/fex/div-zero-exception.py" ]; then
+    echo "=== [Termux patch] FEX DIV/IDIV 除零 -> FAULT_SIGFPE (Windows #DE) ==="
+    python3 "${GITHUB_WORKSPACE}/patches/fex/div-zero-exception.py" /opt/fex-src
+  fi
+
+  # ---- [termux-align] wine <-> libwow64fex WOW64 bridge interface alignment ----
+  if [ -f "${GITHUB_WORKSPACE}/patches/fex/wow64-bridge-bytes.py" ]; then
+    python3 "${GITHUB_WORKSPACE}/patches/fex/wow64-bridge-bytes.py" /opt/fex-src \
+      && echo "OK: wow64 bridge interface alignment patch applied" \
+      || echo "WARN: wow64 bridge alignment patch not applied (FEX layout changed?)"
+  fi
+
+fi
+
+build_dll() (
+  local dir=$1 triple=$2 target=$3 dll="Bin/lib${3}.dll"
+  mkdir -p "$dir"
+  cd "$dir"
+  cmake \
+    -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
+    -DCMAKE_C_COMPILER_LAUNCHER=/usr/bin/ccache \
+    -DCMAKE_CXX_COMPILER_LAUNCHER=/usr/bin/ccache \
+    -DCMAKE_TOOLCHAIN_FILE=../"${TOOLCHAIN_REL:-Data/CMake/toolchain_mingw.cmake}" \
+    -DENABLE_LTO=False \
+    -DENABLE_ASSERTIONS=False \
+    -DTUNE_ARCH=generic \
+    -DTUNE_CPU=none \
+    -DMINGW_TRIPLE="$triple" \
+    -DBUILD_TESTS=OFF \
+    -DBUILD_TESTING=OFF \
+    ..
+
+  make -j"$JOBS" "$target"
+  test -s "$dll"
+  if [[ $BUILD_TYPE == Release ]]; then
+    llvm-strip --strip-all "$dll" || echo 'WARN: keeping unstripped DLL'
+  fi
+  ls -lh "$dll"
+)
+if [[ ${FEX_BUILD_EC:-true} == true ]]; then
+  build_dll build_ec arm64ec-w64-mingw32 arm64ecfex
+fi
+if [[ ${FEX_BUILD_PE:-true} == true ]]; then
+  build_dll build_pe aarch64-w64-mingw32 wow64fex
+fi

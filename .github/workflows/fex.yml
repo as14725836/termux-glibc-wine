@@ -10,7 +10,7 @@ name: Build FEX for Termux glibc
 #
 # 仓库选择：
 #   use_official_fex = true  → FEX-Emu/FEX  + main    （官方）
-#   use_official_fex = false → AndreRH/FEX  + arm64ec （Hangover fork）
+#   use_official_fex = false → AndreRH/FEX  + arm64ec （默认，与 wine.yml 共用构建脚本）
 #   手动填 fex_repo / fex_ref 可覆盖上面的默认组合。
 #
 # 关于路径：FEX 内置默认路径是
@@ -30,7 +30,7 @@ on:
       use_official_fex:
         description: '（实验性，不建议用于 Wine）官方 FEX-Emu/FEX；关闭则用 Hangover 的 AndreRH/FEX（Wine 必需：arm64ec ABI + HostThunks）'
         required: false
-        default: true
+        default: false
         type: boolean
 
       fex_repo:
@@ -160,6 +160,7 @@ jobs:
             python3 \
             python3-pip \
             cmake \
+            ccache \
             ninja-build \
             build-essential \
             pkg-config \
@@ -171,7 +172,8 @@ jobs:
       # ============================================================
       # 2. PE 交叉工具链（llvm-mingw）
       # ============================================================
-      - name: 安装 PE 交叉工具链 (llvm-mingw)
+      - name: 安装自定义 PE 交叉工具链
+        if: ${{ inputs.llvm_mingw_distro != 'bylaws' || inputs.llvm_mingw_version != '20250920' }}
         shell: bash
         env:
           DISTRO: ${{ inputs.llvm_mingw_distro || 'bylaws' }}
@@ -252,12 +254,13 @@ jobs:
       # ============================================================
       # 3. 获取 FEX 源码（开关决定仓库/ref，手动填可覆盖）
       # ============================================================
-      - name: 获取 FEX 源码
+      - name: 获取手动指定的 FEX 源码
+        if: ${{ inputs.use_official_fex || inputs.fex_repo != '' || inputs.fex_ref != '' }}
         shell: bash
         env:
           INPUT_REPO: ${{ inputs.fex_repo || '' }}
           INPUT_REF: ${{ inputs.fex_ref || '' }}
-          USE_OFFICIAL: ${{ github.event_name != 'workflow_dispatch' && 'true' || inputs.use_official_fex }}
+          USE_OFFICIAL: ${{ inputs.use_official_fex }}
         run: |
           set -eux
 
@@ -371,6 +374,7 @@ jobs:
             fi
             echo "      HEAD = ${H}（候选点 ${FEX_PIN} 已生效）"
           fi
+          if [ "$FEX_REPO" = FEX-Emu/FEX ]; then
           # ---- 应用 Hangover 的必要 delta：结构感知 + 幂等 + 严格校验 ----
           # 不用 patch 文件：patch 的上下文/文件头格式会随上游漂移（此前 --- 注释行被 git apply 误判为文件头）
           echo "=== 应用 Hangover delta（官方 FEX 源必需：IMAGE_LOAD_CONFIG_DIRECTORY32 布局）==="
@@ -419,6 +423,7 @@ jobs:
               print("  %s 已加调试输出" % p)
           PYX
 
+          fi
           # ---- 防呆 ②：确认 checkout 真的落在 FEX 源码上 ----
           for MUST in CMakeLists.txt Source; do
             if [ ! -e "${MUST}" ]; then
@@ -439,9 +444,9 @@ jobs:
 
           git submodule status | head -25 || true
 
-          FEX_COMMIT="$(git rev-parse --short HEAD)"
-          FEX_COMMIT_FULL="$(git rev-parse HEAD)"
 
+
+          if [ "$FEX_REPO" = FEX-Emu/FEX ]; then
           # ---- 旧版本源码兼容补丁 ----
           for H in \
             External/fmt/include/fmt/base.h \
@@ -494,6 +499,7 @@ jobs:
             python3 "${GITHUB_WORKSPACE}/patches/fex/stats-header-fallback.py" /opt/fex-src
           fi
 
+          fi
           # ---- 自动定位 mingw 工具链文件 ----
           TOOLCHAIN_FILE="$(find /opt/fex-src -path '*/Data/CMake/toolchain_mingw.cmake' -print -quit 2>/dev/null || true)"
           if [ -z "${TOOLCHAIN_FILE}" ]; then
@@ -512,14 +518,37 @@ jobs:
           echo "TOOLCHAIN_REL=${TOOLCHAIN_REL}"
           echo "TOOLCHAIN_REL=${TOOLCHAIN_REL}" >> "$GITHUB_ENV"
 
+
+      - name: 构建 FEX DLL（与 wine.yml 共用）
+        shell: bash
+        env:
+          FEX_STANDALONE: 'true'
+          FEX_CUSTOM_SOURCE: ${{ inputs.use_official_fex || inputs.fex_repo != '' || inputs.fex_ref != '' }}
+          FEX_CUSTOM_TOOLCHAIN: ${{ inputs.llvm_mingw_distro != 'bylaws' || inputs.llvm_mingw_version != '20250920' }}
+          FEX_OFFICIAL_PATCHES: ${{ env.FEX_REPO == 'FEX-Emu/FEX' }}
+          FEX_BUILD_JOBS: ${{ inputs.jobs || '8' }}
+          FEX_BUILD_TYPE: ${{ inputs.build_type || 'Release' }}
+          FEX_BUILD_EC: ${{ inputs.build_arm64ecfex }}
+          FEX_BUILD_PE: ${{ inputs.build_wow64fex }}
+        run: bash "$GITHUB_WORKSPACE/patches/fex/build-fex.sh"
+
+      - name: 记录 FEX 版本
+        shell: bash
+        env:
+          VERSION_LABEL: ${{ inputs.version_label }}
+        run: |
+          set -eu
+          cd /opt/fex-src
+          FEX_COMMIT="$(git rev-parse --short HEAD)"
+          FEX_COMMIT_FULL="$(git rev-parse HEAD)"
           # ------------------------------------------------------------
           # 版本号（进入包名 / Release tag / artifact 名）
           # ------------------------------------------------------------
           FEX_TAG=""
           FEX_VERSION_SOURCE=""
 
-          if [ -n "${{ inputs.version_label || '' }}" ]; then
-            FEX_TAG="${{ inputs.version_label }}"
+          if [ -n "$VERSION_LABEL" ]; then
+            FEX_TAG="$VERSION_LABEL"
             FEX_VERSION_SOURCE="手动输入 version_label"
           fi
 
@@ -583,142 +612,6 @@ jobs:
           echo "FEX_DESC=${FEX_DESC}"
 
           ls -la
-
-      # ============================================================
-      # 4. 构建 libarm64ecfex.dll（x86_64 模拟）
-      # ============================================================
-      - name: 构建 libarm64ecfex.dll (x86_64 模拟)
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_arm64ecfex }}
-        shell: bash
-        run: |
-          set -eux
-
-          export PATH="${LLVMMINGW_DIR}/bin:${PATH}"
-
-          JOBS="${{ inputs.jobs || '8' }}"
-
-          # ---- 兼容老版本 FEX：它硬编码 -lclang_rt.builtins-arm64ec ----
-          BUILTINS_DIR=""
-          for CAND in \
-            "$(find "${LLVMMINGW_DIR}" -type d -path '*lib/clang*' -name windows -print -quit 2>/dev/null || true)" \
-            "$(dirname "$(find "${LLVMMINGW_DIR}" -name 'libclang_rt.builtins-aarch64.a' -print -quit 2>/dev/null || true)")"
-          do
-            if [ -n "${CAND}" ] && [ -d "${CAND}" ]; then BUILTINS_DIR="${CAND}"; break; fi
-          done
-
-          echo "builtins 目录 = ${BUILTINS_DIR:-<未找到>}"
-
-          if [ -n "${BUILTINS_DIR}" ]; then
-            ls "${BUILTINS_DIR}" | grep -i builtins | head -10 || true
-
-            if [ ! -e "${BUILTINS_DIR}/libclang_rt.builtins-arm64ec.a" ] \
-               && [ -e "${BUILTINS_DIR}/libclang_rt.builtins-aarch64.a" ]; then
-              cp -f "${BUILTINS_DIR}/libclang_rt.builtins-aarch64.a" \
-                    "${BUILTINS_DIR}/libclang_rt.builtins-arm64ec.a"
-              echo "已创建 libclang_rt.builtins-arm64ec.a（复制自 aarch64 版）"
-            else
-              ls "${BUILTINS_DIR}" | grep -i 'builtins-arm64ec' || echo "(无需创建：已有或源缺失)"
-            fi
-          fi
-
-          cd /opt/fex-src
-
-          rm -rf build_ec
-          mkdir -p build_ec
-          cd build_ec
-
-          cmake \
-            -DCMAKE_BUILD_TYPE=${{ inputs.build_type || 'Release' }} \
-            -DCMAKE_TOOLCHAIN_FILE=../${TOOLCHAIN_REL} \
-            -DENABLE_LTO=False \
-            -DENABLE_ASSERTIONS=False \
-            -DTUNE_ARCH=generic \
-            -DTUNE_CPU=none \
-            -DMINGW_TRIPLE=arm64ec-w64-mingw32 \
-            -DBUILD_TESTS=OFF \
-            -DBUILD_TESTING=OFF \
-            ..
-
-          make -j"${JOBS}" arm64ecfex
-
-          test -f Bin/libarm64ecfex.dll
-
-          ls -lh Bin/libarm64ecfex.dll
-          file Bin/libarm64ecfex.dll
-
-          # ---- Release 构建：剥离 COFF 符号表（约 1.2MB；Wine 只按导出表加载 DLL） ----
-          if [ "${{ inputs.build_type || 'Release' }}" = "Release" ]; then
-            SZ_B=$(stat -c%s Bin/libarm64ecfex.dll)
-            if command -v llvm-strip >/dev/null 2>&1; then
-              llvm-strip --strip-all Bin/libarm64ecfex.dll || echo "⚠ llvm-strip 失败，保留未剥离版本"
-            else
-              echo "⚠ 未找到 llvm-strip，跳过符号表剥离"
-            fi
-            echo "strip(COFF 符号表): ${SZ_B} -> $(stat -c%s Bin/libarm64ecfex.dll) bytes"
-          else
-            echo "build_type=${{ inputs.build_type || 'Release' }}：保留符号（不剥离）"
-          fi
-          ls -lh Bin/libarm64ecfex.dll
-
-          # ---- 段级体积自查：DWARF 调试段会让 DLL 膨胀约 30MB ----
-          echo -n "       .debug_* 段数 = "
-          llvm-objdump --section-headers Bin/libarm64ecfex.dll 2>/dev/null | grep -c '\.debug_' || true
-
-      # ============================================================
-      # 5. 构建 libwow64fex.dll（i386 模拟）
-      # ============================================================
-      - name: 构建 libwow64fex.dll (i386 模拟)
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_wow64fex }}
-        shell: bash
-        run: |
-          set -eux
-
-          export PATH="${LLVMMINGW_DIR}/bin:${PATH}"
-
-          JOBS="${{ inputs.jobs || '8' }}"
-
-          cd /opt/fex-src
-
-          rm -rf build_pe
-          mkdir -p build_pe
-          cd build_pe
-
-          cmake \
-            -DCMAKE_BUILD_TYPE=${{ inputs.build_type || 'Release' }} \
-            -DCMAKE_TOOLCHAIN_FILE=../${TOOLCHAIN_REL} \
-            -DENABLE_LTO=False \
-            -DENABLE_ASSERTIONS=False \
-            -DTUNE_ARCH=generic \
-            -DTUNE_CPU=none \
-            -DMINGW_TRIPLE=aarch64-w64-mingw32 \
-            -DBUILD_TESTS=OFF \
-            -DBUILD_TESTING=OFF \
-            ..
-
-          make -j"${JOBS}" wow64fex
-
-          test -f Bin/libwow64fex.dll
-
-          ls -lh Bin/libwow64fex.dll
-          file Bin/libwow64fex.dll
-
-          # ---- Release 构建：剥离 COFF 符号表（约 0.9MB；Wine 只按导出表加载 DLL） ----
-          if [ "${{ inputs.build_type || 'Release' }}" = "Release" ]; then
-            SZ_B=$(stat -c%s Bin/libwow64fex.dll)
-            if command -v llvm-strip >/dev/null 2>&1; then
-              llvm-strip --strip-all Bin/libwow64fex.dll || echo "⚠ llvm-strip 失败，保留未剥离版本"
-            else
-              echo "⚠ 未找到 llvm-strip，跳过符号表剥离"
-            fi
-            echo "strip(COFF 符号表): ${SZ_B} -> $(stat -c%s Bin/libwow64fex.dll) bytes"
-          else
-            echo "build_type=${{ inputs.build_type || 'Release' }}：保留符号（不剥离）"
-          fi
-          ls -lh Bin/libwow64fex.dll
-
-          # ---- 段级体积自查：DWARF 调试段会让 DLL 膨胀约 30MB ----
-          echo -n "       .debug_* 段数 = "
-          llvm-objdump --section-headers Bin/libwow64fex.dll 2>/dev/null | grep -c '\.debug_' || true
 
       # ============================================================
       # 5.5 取 box64 的 WOW64 DLL（wowbox64.dll / box64ec.dll）
