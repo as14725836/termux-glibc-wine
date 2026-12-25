@@ -79,6 +79,18 @@ if [[ ${FEX_OFFICIAL_PATCHES:-false} != true ]]; then
     python3 "${GITHUB_WORKSPACE}/patches/fex/div-zero-exception.py" /opt/fex-src
   fi
 
+  # ---- [Termux patch] full SMC 保留指令校验，不改写应用 JIT 页权限 ----
+  if grep -q ProtectRWXIntervalsInternal /opt/fex-src/Source/Windows/Common/InvalidationTracker.cpp; then
+    if git apply --reverse --check "${GITHUB_WORKSPACE}/patches/fex/full-smc.patch" >/dev/null 2>&1; then
+      echo "full SMC page permission patch already applied"
+    else
+      git apply "${GITHUB_WORKSPACE}/patches/fex/full-smc.patch" || exit 1
+      echo "Applied full SMC page permission patch"
+    fi
+  else
+    echo "Skipping full SMC patch on legacy tracker"
+  fi
+
   # ---- [termux-align] wine <-> libwow64fex WOW64 bridge interface alignment ----
   if [ -f "${GITHUB_WORKSPACE}/patches/fex/wow64-bridge-bytes.py" ]; then
     python3 "${GITHUB_WORKSPACE}/patches/fex/wow64-bridge-bytes.py" /opt/fex-src \
