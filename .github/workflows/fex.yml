@@ -933,7 +933,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.PKG_NAME }}
-          name: FEX ${{ env.FEX_DESC }} (Termux glibc, arm64ec + wow64)
+          name: ${{ startsWith(env.FEX_DESC, 'FEX-') && env.FEX_DESC || format('FEX {0}', env.FEX_DESC) }} (Termux glibc, arm64ec + wow64)
           draft: false
           prerelease: false
           overwrite_files: true

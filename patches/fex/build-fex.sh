@@ -60,6 +60,48 @@ if [[ ${FEX_CUSTOM_SOURCE:-false} != true ]]; then
   fi
 fi
 cd /opt/fex-src
+# ---- 版本标签：depth=1 克隆既没有祖先链也没有上游 FEX-* 标签，git describe 只能看到
+# ---- 打在 HEAD 上的 hangover-*，独立构建的发布名会变成 fex-hangover-12.0-rc3…
+# ---- 这里用 blobless 加深历史（只补提交/树），再把「本地已有提交」对应的上游标签
+# ---- 补成轻量标签；不整仓拉标签，避免为历史标签再下几十 MB。
+fex_sync_tags() {
+  local n _sha
+  local remote_tags=/tmp/fex-remote-tags.txt
+  local local_commits=/tmp/fex-local-commits.txt
+  local local_tags=/tmp/fex-local-tags.txt
+  if ! git ls-remote --tags origin 'refs/tags/FEX-*' 'refs/tags/hangover-*' > "${remote_tags}" 2>/dev/null \
+     || [ ! -s "${remote_tags}" ]; then
+    echo "[fex-version] WARN: 远端标签列表获取失败"
+    return 1
+  fi
+  git rev-list HEAD > "${local_commits}"
+  awk 'NR==FNR{k[$1]=1;next}
+       {sha=$1; ref=$2; sub(/^refs\/tags\//,"",ref); sub(/\^\{\}$/,"",ref);
+        if (ref ~ /^(FEX-|hangover-)/ && (sha in k)) print ref, sha}' \
+      "${local_commits}" "${remote_tags}" > "${local_tags}" || true
+  while read -r n _sha; do
+    [ -n "${n}" ] || continue
+    git tag -f "${n}" "${_sha}" >/dev/null 2>&1 || true
+  done < "${local_tags}"
+  echo "[fex-version] 上游标签匹配: $(cut -d' ' -f1 "${local_tags}" | tr '\n' ' ')"
+  git describe --tags --match 'FEX-*' >/dev/null 2>&1
+}
+if [[ ${FEX_STANDALONE:-false} == true && ${FEX_CUSTOM_SOURCE:-false} != true ]]; then
+  git fetch -q --deepen=300 --filter=blob:none --no-tags origin arm64ec 2>/dev/null \
+    || git fetch -q --deepen=300 --no-tags origin arm64ec 2>/dev/null || true
+  fex_sync_tags || true
+  if ! git describe --tags --match 'FEX-*' >/dev/null 2>&1; then
+    echo "[fex-version] 300 层内未命中 FEX-* 标签，继续加深历史"
+    git fetch -q --deepen=1200 --filter=blob:none --no-tags origin arm64ec 2>/dev/null \
+      || git fetch -q --deepen=1200 --no-tags origin arm64ec 2>/dev/null || true
+    fex_sync_tags || true
+  fi
+  if git describe --tags --match 'FEX-*' >/dev/null 2>&1; then
+    echo "[fex-version] FEX 上游版本 = $(git describe --tags --match 'FEX-*' --abbrev=7)"
+  else
+    echo "[fex-version] WARN: 仍未命中 FEX-* 标签，版本探测将退回 hangover-*"
+  fi
+fi
 if [[ ${FEX_STANDALONE:-false} == true ]]; then
   echo "LLVMMINGW_NAME=${FEX_LLVMMINGW_NAME}" >> "$GITHUB_ENV"
   echo "/opt/${FEX_LLVMMINGW_NAME}/bin" >> "$GITHUB_PATH"
