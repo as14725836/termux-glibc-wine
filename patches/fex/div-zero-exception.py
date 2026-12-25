@@ -60,15 +60,16 @@ else:
 #    Both the synchronous-fault reconstruction path and the guest-exception path
 #    must understand FAULT_SIGFPE.
 p = "Source/Windows/Common/Exception.h"
-patch_once(
-    p,
-    """  switch (Fault.Signal) {
+if "ReconstructExceptionRecordFromSynchronousFault" in read(p):
+    patch_once(
+        p,
+        """  switch (Fault.Signal) {
   case FEXCore::Core::FAULT_SIGILL: Record.ExceptionCode = EXCEPTION_ILLEGAL_INSTRUCTION; break;""",
-    """  switch (Fault.Signal) {
+        """  switch (Fault.Signal) {
   case FEXCore::Core::FAULT_SIGFPE: Record.ExceptionCode = EXCEPTION_INT_DIVIDE_BY_ZERO; break;
   case FEXCore::Core::FAULT_SIGILL: Record.ExceptionCode = EXCEPTION_ILLEGAL_INSTRUCTION; break;""",
-    "Windows ReconstructExceptionRecordFromSynchronousFault 映射 FAULT_SIGFPE",
-)
+        "Windows ReconstructExceptionRecordFromSynchronousFault 映射 FAULT_SIGFPE",
+    )
 patch_once(
     p,
     """  switch (Fault.Signal) {
@@ -85,6 +86,20 @@ p = "FEXCore/Source/Interface/Core/JIT/MiscOps.cpp"
 s = read(p)
 if ".Signal = Op->Reason.Signal" in s and "Pointers.GuestSignal_SynchronousFault" in s:
     print("  JIT Break 已通用路由 Signal（无需补丁）")
+elif ".Signal = Op->Reason.Signal" in s and "switch (Op->Reason.Signal)" in s:
+    # Legacy Windows: use the SIGILL host stub; Fault.Signal retains SIGFPE.
+    patch_once(
+        p,
+        """  switch (Op->Reason.Signal) {
+  case Core::FAULT_SIGILL:
+    ldr(TMP1, STATE, offsetof(FEXCore::Core::CpuStateFrame, Pointers.GuestSignal_SIGILL));""",
+        """  switch (Op->Reason.Signal) {
+  case Core::FAULT_SIGFPE:
+  case Core::FAULT_SIGILL:
+    ldr(TMP1, STATE, offsetof(FEXCore::Core::CpuStateFrame, Pointers.GuestSignal_SIGILL));""",
+        "JIT Break 路由 FAULT_SIGFPE",
+    )
+
 else:
     print("::error::JIT Break 不是预期的通用信号路由（%s）" % p)
     sys.exit(1)
@@ -139,6 +154,9 @@ helper = """void OpDispatchBuilder::CheckDivisorZero(OpcodeArgs, Ref Divisor, Op
 
 """
 
+# Older IR Break takes only the fault descriptor, with RIP stored above.
+if "Break(BreakDefinition);" in read(p):
+    helper = helper.replace("}, GetRelocatedPC(Op, -Op->InstSize));", "});")
 if "CheckDivisorZero(OpcodeArgs, Ref Divisor, OpSize Size) {" not in read(p):
     s = read(p)
     anchor = "void OpDispatchBuilder::DIVOp(OpcodeArgs) {"
@@ -228,5 +246,5 @@ write(p, s)
 assert "FAULT_SIGFPE" in read("FEXCore/include/FEXCore/Core/SignalDelegator.h")
 assert "FAULT_SIGFPE" in read("Source/Windows/Common/Exception.h")
 assert ".Signal = Op->Reason.Signal" in read("FEXCore/Source/Interface/Core/JIT/MiscOps.cpp")
-assert "CheckDivisorZero(Op, Divisor, Size);" in read(p)
+assert read(p).count("CheckDivisorZero(Op, Divisor, Size);") == 2
 print("FEX DIV0->#DE 补丁应用成功")
