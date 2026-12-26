@@ -120,6 +120,15 @@ if [[ ${FEX_OFFICIAL_PATCHES:-false} != true ]]; then
     echo "=== [Termux patch] FEX DIV/IDIV 除零 -> FAULT_SIGFPE (Windows #DE) ==="
     python3 "${GITHUB_WORKSPACE}/patches/fex/div-zero-exception.py" /opt/fex-src
   fi
+  # ---- [Termux patch] 异常 RIP 精确化：每条 x86 指令都写 _GuestOpcode RIP 表项 ----
+  # RestoreRIPFromHostPC() 只能靠 block 内 RIP 表回推 guest RIP，而 RIP 表项只在
+  # ExtendedDebugInfo(=Config.GDBSymbols()，需 ENABLE_GDB_SYMBOLS，未编入会 ERROR_AND_DIE)
+  # 或指令有潜在内存访问时才发出。固定 ExtendedDebugInfo=true，SEH 里的 RIP 才是精确值。
+  if [ -f "${GITHUB_WORKSPACE}/patches/fex/precise-fault-rip.py" ]; then
+    echo "=== [Termux patch] FEX precise fault RIP (ExtendedDebugInfo=true) ==="
+    python3 "${GITHUB_WORKSPACE}/patches/fex/precise-fault-rip.py" /opt/fex-src \
+      || { echo "::error::FEX precise fault RIP 补丁未应用"; exit 1; }
+  fi
 
   # ---- [Termux patch] full SMC 保留指令校验，不改写应用 JIT 页权限 ----
   if grep -q ProtectRWXIntervalsInternal /opt/fex-src/Source/Windows/Common/InvalidationTracker.cpp; then
