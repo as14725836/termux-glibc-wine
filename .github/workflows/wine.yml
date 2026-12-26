@@ -2775,6 +2775,37 @@ jobs:
           grep -n 'GSTREAMER,\[' configure.ac || true
 
       # ============================================================
+      # 8.0 winegstreamer GStreamer 初始化加固 + 崩溃定位打点
+      #   症状：unix_wg_init_gstreamer 返回 0xC0000005，SEH 现场为
+      #         addr=(nil) pc=0x7da7481338（Unix 侧 aarch64 空指针解引用）
+      #   加固：gst_init_check 前确保 XDG_CACHE_HOME / GST_REGISTRY_1_0
+      #         指向可写目录；定位：打印每步进度 + 全量模块映射 + gst 符号地址
+      # ============================================================
+      - name: winegstreamer GStreamer 初始化加固与崩溃定位打点
+        shell: bash
+        run: |
+          set -eux
+
+          cd "${WINE_SOURCE_DIR}/source"
+
+          if [ ! -d dlls/winegstreamer ]; then
+            echo "SKIP: 该树无 dlls/winegstreamer"
+            exit 0
+          fi
+
+          python3 "$GITHUB_WORKSPACE/patches/wow64/inject_gst_init_guard.py" "$PWD"
+
+          echo "=== gst init guard/diag 自检 ==="
+          [ -f dlls/winegstreamer/unixlib.c ] || { echo "FAIL: 缺 dlls/winegstreamer/unixlib.c"; exit 1; }
+          grep -q 'winegstreamer-diag:' dlls/winegstreamer/unixlib.c \
+            || { echo "FAIL: unixlib.c 未注入诊断打点"; exit 1; }
+          grep -q 'wg_diag_init();' dlls/winegstreamer/unixlib.c \
+            || { echo "FAIL: unixlib.c 未注入入口调用"; exit 1; }
+          grep -q 'wg_diag_guard_env' dlls/winegstreamer/unixlib.c \
+            || { echo "FAIL: unixlib.c 未注入 registry 目录守卫"; exit 1; }
+          grep -n 'winegstreamer-diag:\|wg_diag_init();' dlls/winegstreamer/unixlib.c | head -20
+
+      # ============================================================
       # 8.1 【关键修复】esync 头文件缺失
       # ============================================================
       - name: 修复 esync 头文件缺失 (server.c)
