@@ -58,6 +58,8 @@ CATALOG = {
     "gamenative": ["proton_11.0-2", "proton_11.0-10", "proton_11.0-1"],
     "valve-wine": ["experimental_10.0", "proton_9.0", "master"],
     "valve-proton": ["proton_10.0", "proton_9.0", "experimental_11.0"],
+    "wine-dwproton": ["dwproton/11.0-18", "dwproton/11.0-17", "_dw"],
+    "dwproton": ["dwproton/11.0-18", "dwproton/10.0-26", "base"],
 }
 
 

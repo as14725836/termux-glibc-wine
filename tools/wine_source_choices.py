@@ -30,6 +30,8 @@ REPOSITORIES = {
     "gamenative": "https://github.com/GameNative/proton-wine.git",
     "valve-wine": "https://github.com/ValveSoftware/wine.git",
     "valve-proton": "https://github.com/ValveSoftware/Proton.git",
+    "wine-dwproton": "https://dawn.wine/dawn-winery/wine-dwproton.git",
+    "dwproton": "https://dawn.wine/dawn-winery/dwproton.git",
 }
 
 # (input name, repository key, anchor line used only for the very first insert)
@@ -38,6 +40,8 @@ INPUTS = [
     ("gamenative_branch", "gamenative", "      valve_repo:"),
     ("valve_wine_branch", "valve-wine", "      staging_version:"),
     ("valve_proton_branch", "valve-proton", "      staging_version:"),
+    ("wine_dwproton_branch", "wine-dwproton", "      staging_version:"),
+    ("dwproton_branch", "dwproton", "      staging_version:"),
 ]
 
 DEFAULTS = {
@@ -45,6 +49,8 @@ DEFAULTS = {
     "gamenative": "proton_11.0-2",
     "valve-wine": "experimental_10.0",
     "valve-proton": "proton_9.0",
+    "wine-dwproton": "dwproton/11.0-18",
+    "dwproton": "dwproton/11.0-18",
 }
 
 LABELS = {
@@ -52,6 +58,8 @@ LABELS = {
     "gamenative": "GameNative/proton-wine",
     "valve-wine": "ValveSoftware/wine",
     "valve-proton": "ValveSoftware/Proton",
+    "wine-dwproton": "dawn.wine/dawn-winery/wine-dwproton",
+    "dwproton": "dawn.wine/dawn-winery/dwproton",
 }
 
 # Which wine_branch value consumes each dropdown.
@@ -60,6 +68,8 @@ SCOPES = {
     "gamenative_branch": "wine_branch=proton-gamenative",
     "valve_wine_branch": "wine_branch=valve-wine",
     "valve_proton_branch": "wine_branch=valve-proton",
+    "wine_dwproton_branch": "wine_branch=wine-dwproton",
+    "dwproton_branch": "wine_branch=dwproton",
 }
 
 VERSION_RE = re.compile(r"(?<!\d)\d+\.\d+(?:[._-]\d+)*")

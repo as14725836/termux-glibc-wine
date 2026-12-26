@@ -17,6 +17,8 @@ on:
           - proton-gamenative
           - valve-wine
           - valve-proton
+          - wine-dwproton
+          - dwproton
 
       wine_version:
         description: 'Wine 版本，例如 10.20；latest 表示使用源码默认版本'
@@ -317,6 +319,94 @@ on:
           - 'dxvk-vrclient'
           - 'makefile-buildsystem'
       # END GENERATED: valve_proton_branch
+      # BEGIN GENERATED: wine_dwproton_branch
+      wine_dwproton_branch:
+        description: 'dawn.wine/dawn-winery/wine-dwproton 分支（共 23 个，按版本降序；wine_branch=wine-dwproton 时生效）'
+        required: false
+        default: 'dwproton/11.0-18'
+        type: choice
+        options:
+          - 'dwproton/11.0-20'
+          - 'dwproton/11.0-19'
+          - 'dwproton/11.0-18'
+          - 'dwproton/11.0-17'
+          - 'dwproton/11.0-16'
+          - 'dwproton/11.0-15'
+          - 'dwproton/11.0-14'
+          - 'dwproton/11.0-13'
+          - 'dwproton/11.0-12'
+          - 'dwproton/11.0-11'
+          - 'dwproton/11.0-10'
+          - 'dwproton/11.0-9'
+          - 'dwproton/11.0-7'
+          - 'dwproton/11.0-6'
+          - 'dwproton/11.0-5'
+          - 'dwproton/11.0-4'
+          - 'dwproton/11.0-3'
+          - 'dwproton/11.0-2'
+          - 'dwproton/11.0-1'
+          - '_dw'
+          - 'base'
+          - 'dwproton/dev'
+          - 'upstream'
+      # END GENERATED: wine_dwproton_branch
+      # BEGIN GENERATED: dwproton_branch
+      dwproton_branch:
+        description: 'dawn.wine/dawn-winery/dwproton 分支（共 49 个，按版本降序；wine_branch=dwproton 时生效）'
+        required: false
+        default: 'dwproton/11.0-18'
+        type: choice
+        options:
+          - 'dwproton/11.0-20'
+          - 'dwproton/11.0-19'
+          - 'dwproton/11.0-18'
+          - 'dwproton/11.0-17'
+          - 'dwproton/11.0-16'
+          - 'dwproton/11.0-15'
+          - 'dwproton/11.0-14'
+          - 'dwproton/11.0-13'
+          - 'dwproton/11.0-12'
+          - 'dwproton/11.0-11'
+          - 'dwproton/11.0-10'
+          - 'dwproton/11.0-9'
+          - 'dwproton/11.0-7'
+          - 'dwproton/11.0-6'
+          - 'dwproton/11.0-5'
+          - 'dwproton/11.0-4'
+          - 'dwproton/11.0-3'
+          - 'dwproton/11.0-2'
+          - 'dwproton/11.0-1'
+          - 'dwproton/10.0-26'
+          - 'dwproton/10.0-25'
+          - 'dwproton/10.0-24'
+          - 'dwproton/10.0-23'
+          - 'dwproton/10.0-22'
+          - 'dwproton/10.0-21'
+          - 'dwproton/10.0-20'
+          - 'dwproton/10.0-19'
+          - 'dwproton/10.0-18'
+          - 'dwproton/10.0-17'
+          - 'dwproton/10.0-16'
+          - 'dwproton/10.0-15'
+          - 'dwproton/10.0-14'
+          - 'dwproton/10.0-13'
+          - 'dwproton/10.0-12'
+          - 'dwproton/10.0-11'
+          - 'dwproton/10.0-10'
+          - 'dwproton/10.0-9'
+          - 'dwproton/10.0-8'
+          - 'dwproton/10.0-7'
+          - 'dwproton/10.0-6'
+          - 'dwproton/10.0-5'
+          - 'dwproton/10.0-4'
+          - '_cachy'
+          - '_dw'
+          - '_dw-fixups'
+          - '_valve'
+          - 'main'
+          - 'upstream'
+          - 'wip'
+      # END GENERATED: dwproton_branch
 
 env:
   LLVMMINGW_REPO: ${{ vars.LLVM_MINGW_REPO || 'mstorsjo/llvm-mingw' }}
@@ -643,6 +733,8 @@ jobs:
           INPUT_VALVE_REPO: ${{ inputs.valve_repo }}
           INPUT_VALVE_WINE_BRANCH: ${{ inputs.valve_wine_branch }}
           INPUT_VALVE_PROTON_BRANCH: ${{ inputs.valve_proton_branch }}
+          INPUT_WINE_DWPROTON_BRANCH: ${{ inputs.wine_dwproton_branch }}
+          INPUT_DWPROTON_BRANCH: ${{ inputs.dwproton_branch }}
           INPUT_PROTON_COMMIT: ${{ inputs.proton_commit }}
           INPUT_STAGING_VERSION: ${{ vars.STAGING_VERSION }}
         run: |
@@ -899,6 +991,61 @@ jobs:
               echo "Proton wine(${VALVE_BRANCH}) HEAD: $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
               echo "WINE_SRC_REPO=${VALVE_REPO}" >> "$GITHUB_ENV"
               echo "WINE_SRC_BRANCH=${VALVE_BRANCH}" >> "$GITHUB_ENV"
+              ;;
+            wine-dwproton)
+              echo "=== dawn.wine/dawn-winery/wine-dwproton（dwproton 的 Wine 仓库，纯 Wine 树）==="
+              DW_WINE_REPO="https://dawn.wine/dawn-winery/wine-dwproton.git"
+              DW_WINE_BRANCH="${INPUT_WINE_DWPROTON_BRANCH:-dwproton/11.0-18}"
+              echo "dwproton wine repo   : ${DW_WINE_REPO}"
+              echo "dwproton wine branch : ${DW_WINE_BRANCH}"
+              git clone \
+                --branch "${DW_WINE_BRANCH}" \
+                --single-branch \
+                "${DW_WINE_REPO}" \
+                source
+              cd source
+              git config advice.detachedHead false
+              if [ -n "${INPUT_PROTON_COMMIT}" ]; then
+                echo "Checking out commit ${INPUT_PROTON_COMMIT}"
+                git fetch \
+                  --depth=1 \
+                  origin \
+                  "${INPUT_PROTON_COMMIT}" || true
+                git checkout "${INPUT_PROTON_COMMIT}"
+              fi
+              echo "wine-dwproton(${DW_WINE_BRANCH}) HEAD: $(git rev-parse --short HEAD)"
+              echo "WINE_SRC_REPO=${DW_WINE_REPO}" >> "$GITHUB_ENV"
+              echo "WINE_SRC_BRANCH=${DW_WINE_BRANCH}" >> "$GITHUB_ENV"
+              ;;
+            dwproton)
+              echo "=== dawn.wine/dawn-winery/dwproton（Proton 仓库：wine 固定在其 wine/ 子模块）==="
+              DW_BRANCH="${INPUT_DWPROTON_BRANCH:-dwproton/11.0-18}"
+              echo "dwproton branch : ${DW_BRANCH}"
+              PROTON_ROOT="$(pwd)/dwproton-main"
+              bash "${GITHUB_WORKSPACE}/patches/proton/prepare_dwproton_wine.sh" \
+                "${DW_BRANCH}" "${PROTON_ROOT}"
+              if [ ! -f "${PROTON_ROOT}/wine/configure.ac" ] && [ ! -f "${PROTON_ROOT}/wine/configure" ]; then
+                echo "❌ dwproton 分支里没有取到 wine/ 子模块，dwproton-main 内容："
+                ls -la "${PROTON_ROOT}" | head -30 || true
+                exit 1
+              fi
+              rm -rf source
+              mv "${PROTON_ROOT}/wine" source
+              if [ -d "${PROTON_ROOT}/.git/modules/wine" ]; then
+                printf 'gitdir: %s\n' "${PROTON_ROOT}/.git/modules/wine" > source/.git
+                git -C source config core.worktree "$(pwd)/source" || true
+              fi
+              if ! git -C source rev-parse --short HEAD >/dev/null 2>&1; then
+                echo "⚠️ source/ 不是有效 git 仓库，重新 init（后续 git apply 仍可用）"
+                rm -f source/.git
+                ( cd source && git init -q && git add -A >/dev/null 2>&1 && \
+                  git -c user.email=ci@local -c user.name=ci commit -qm "wine from dwproton ${DW_BRANCH}" ) || true
+              fi
+              cd source
+              git config advice.detachedHead false || true
+              echo "dwproton wine(${DW_BRANCH}) HEAD: $(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+              echo "WINE_SRC_REPO=https://dawn.wine/dawn-winery/dwproton.git" >> "$GITHUB_ENV"
+              echo "WINE_SRC_BRANCH=${DW_BRANCH}" >> "$GITHUB_ENV"
               ;;
             proton-gamenative)
               echo "=== GameNative/proton-wine ==="
