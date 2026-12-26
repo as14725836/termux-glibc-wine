@@ -1795,10 +1795,31 @@ jobs:
                 || wget -q -O "$_u" "https://raw.githubusercontent.com/as14725836/wine-termux/main/$_up" \
                 || { echo "WARN: adapted 补丁下载失败，跳过 $_up"; continue; }
             fi
+            if [ "$_up" = "0060-quartz-implement-colour-filter.patch" ]; then
+              # 上游 Wine 12.0 起已自带 Colour / Color 空间转换滤镜
+              # (dlls/quartz/colorconv.c + quartz_private.h 里的 color_create)，
+              # 此时 0060 只会有 hunk 打不上并留下半应用状态，直接跳过。
+              _has_colour=0
+              if [ -f dlls/quartz/colour.c ]; then _has_colour=1; fi
+              if [ -f dlls/quartz/colorconv.c ] && grep -q 'HRESULT color_create' dlls/quartz/quartz_private.h; then _has_colour=1; fi
+              if [ "$_has_colour" = "1" ]; then
+                echo "SKIP: $_up 已由当前 Wine 源码自带实现（colorconv.c/color_create）→ 跳过"
+                continue
+              fi
+            fi
             _out="$(patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_u" 2>&1)" || true
             if echo "$_out" | grep -qE 'FAILED|hunk ignored|can.t find file'; then
               _alt="${GITHUB_WORKSPACE:-$PWD}/patches/adapted-11.18/${_up%.patch}-proton11.patch"
-              if [ -f "$_alt" ] && patch -p1 --batch --forward --no-backup-if-mismatch < "$_alt" >/dev/null 2>&1; then
+              _altok=0
+              if [ -f "$_alt" ]; then
+                _aout="$(patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_alt" 2>&1)" || true
+                if echo "$_aout" | grep -qE 'FAILED|hunk ignored|can.t find file'; then
+                  _altok=0
+                elif patch -p1 --batch --forward --no-backup-if-mismatch < "$_alt" >/dev/null 2>&1; then
+                  _altok=1
+                fi
+              fi
+              if [ "$_altok" = "1" ]; then
                 echo "OK  : $(basename "$_alt") 已应用（proton 11.0 布局变体）"
               else
                 echo "SKIP: $_up 与当前源码不兼容（hunk 打不上）→ 跳过"
