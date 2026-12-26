@@ -1488,6 +1488,7 @@ jobs:
             echo "SKIP: 未找到 wine 源码树"
           fi
           python3 "$GITHUB_WORKSPACE/patches/inject_xmobox_username.py" "$PWD/.." || exit 1
+          python3 "$GITHUB_WORKSPACE/patches/apply_legacy_font_hooks.py" "$PWD/.." || exit 1
           # 后续注入器可能重写同一文件；在 configure 前核实真正用于编译的源码。
           if [ "${DWPROTON_TERMUX_STATUS:-disabled}" = "applied" ]; then
             python3 "${GITHUB_WORKSPACE}/patches/dwproton/verify.py" .. \
@@ -4035,6 +4036,7 @@ jobs:
 
 
           python3 "$GITHUB_WORKSPACE/patches/inject_xmobox_username.py" "$PWD/.." || exit 1
+          python3 "$GITHUB_WORKSPACE/patches/apply_legacy_font_hooks.py" "$PWD/.." || exit 1
           # Default WMP volume fix for every source selection; fail on unknown layouts.
           python3 "$GITHUB_WORKSPACE/patches/apply_wmp_volume.py" "$PWD/.."
           ../configure \
