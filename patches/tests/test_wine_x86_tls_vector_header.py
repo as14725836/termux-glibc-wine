@@ -101,7 +101,7 @@ class TlsVectorHeaderTest(unittest.TestCase):
             with io.open(os.path.join(tree, 'dlls', 'ntdll', 'loader.c'), encoding='utf-8') as fh:
                 text = fh.read()
             self.assertIn('alloc_tls_vector', text)
-            self.assertIn('base[0] = count;', text)
+            self.assertIn('((SIZE_T *)base)[0] = count;', text)
             self.assertEqual(run(tree), 'already')
         finally:
             shutil.rmtree(tree)
