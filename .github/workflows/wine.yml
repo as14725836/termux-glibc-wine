@@ -2814,6 +2814,12 @@ jobs:
       # ============================================================
       # 9. Generate configure
       # ============================================================
+      - name: Apply VirtualProtect and CreateFontA/W compatibility fixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/patches/apply_legacy_font_hooks.py" "${WINE_SOURCE_DIR}/source"
+
       - name: Regenerate Wine configure
         shell: bash
         run: |
