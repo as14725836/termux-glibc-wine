@@ -45,12 +45,22 @@ INCLUDES = (
     "#include <errno.h>",
     "#include <link.h>",
     "#include <limits.h>",
+    "#include <stdlib.h>",
+    "#include <string.h>",
     "#include <sys/stat.h>",
     "#include <unistd.h>",
+)
+# 头文件插入锚点：按优先级尝试，全部缺失才报错
+INCLUDE_ANCHORS = (
+    "#include <dlfcn.h>",
+    "#include <stdio.h>",
+    "#include \"config.h\"",
+    "#include <gst/gst.h>",
 )
 
 HELPERS = r'''
 /* ---- termux winegstreamer gst init guard / diag ---- */
+NTSTATUS wg_init_gstreamer(void *arg);
 #if defined(__x86_64__)
 #define WG_DIAG_ARCH "x86_64"
 #elif defined(__i386__)
@@ -196,15 +206,15 @@ def inject(root):
         print("[gst-init-guard] SKIP: already present")
         return 0
 
-    # ---- 0) 头文件（缺的补到 #include <dlfcn.h> 之后） ----
-    inc_anchor = "#include <dlfcn.h>"
-    if inc_anchor not in src:
-        print("[gst-init-guard] ERROR: include anchor missing: %s" % inc_anchor)
+    # ---- 0) 头文件（缺的补到第一个可用锚点之后） ----
+    inc_anchor = next((a for a in INCLUDE_ANCHORS if a in src), None)
+    if inc_anchor is None:
+        print("[gst-init-guard] ERROR: no include anchor found in %s" % FILE_UNIXLIB)
         return 1
-    missing = [i for i in INCLUDES[1:] if i not in src]
+    missing = [i for i in INCLUDES if i not in src]
     if missing:
         src = src.replace(inc_anchor, inc_anchor + "\n" + "\n".join(missing), 1)
-        print("[gst-init-guard] includes added: %s" % ", ".join(missing))
+        print("[gst-init-guard] includes added after %r: %s" % (inc_anchor, ", ".join(missing)))
 
     # ---- 1) 在 wg_init_gstreamer 之前插入 helper ----
     anchor_fn = "NTSTATUS wg_init_gstreamer(void *arg)"
@@ -220,14 +230,16 @@ def inject(root):
     if body_anchor in src:
         src = src.replace(body_anchor, body_anchor + "    wg_diag_init();\n", 1)
     else:
-        print("[gst-init-guard] WARN: body anchor (DWORD_PTR process_mask;) missing, no entry diag")
+        print("[gst-init-guard] WARN: body anchor (DWORD_PTR process_mask;) missing, try segtrap fallback")
 
     # ---- 3) segtrap 前后打点 ----
     segtrap = "    gst_segtrap_set_enabled(false);\n"
     if segtrap in src:
+        entry = "" if "    wg_diag_init();\n" in src else "    wg_diag_init();\n"
         src = src.replace(
             segtrap,
-            '    fprintf(stderr, "winegstreamer-diag: step segtrap_set_enabled\\n"); fflush(stderr);\n'
+            entry
+            + '    fprintf(stderr, "winegstreamer-diag: step segtrap_set_enabled\\n"); fflush(stderr);\n'
             + segtrap
             + '    fprintf(stderr, "winegstreamer-diag: step segtrap_set_enabled ok\\n"); fflush(stderr);\n',
             1,
