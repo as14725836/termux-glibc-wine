@@ -150,7 +150,7 @@ diff --git a/dlls/qasf/asfreader.c b/dlls/qasf/asfreader.c
  
 -        if (FAILED(hr = IWMReaderAdvanced_SetAllocateForOutput(reader_advanced, i, TRUE)))
 +        if (FAILED(hr = IWMReaderAdvanced2_SetAllocateForOutput(reader_advanced, i,
-+                !compressed && !IsEqualGUID(&stream->source.pin.mt.majortype, &MEDIATYPE_Video))))
++                !compressed)))
          {
              WARN("Failed to enable allocation for stream %u, hr %#lx\n", i, hr);
              break;
