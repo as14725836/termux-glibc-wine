@@ -1476,6 +1476,21 @@ jobs:
               python3 "$GITHUB_WORKSPACE/patches/apply_qasf_decoded_types.py" . || exit 1
               python3 "$GITHUB_WORKSPACE/patches/apply_qasf_reader_fixes.py" . || exit 1
               python3 "$GITHUB_WORKSPACE/patches/apply_video_sample_types.py" . || exit 1
+              # ---- qasf 视频样本修复自检（防补丁回退，见 2058f0f）----
+              if grep -rn '!compressed && !IsEqualGUID' \
+                   "${GITHUB_WORKSPACE:-$PWD}"/patches/adapted-11.18/*.patch \
+                   "${GITHUB_WORKSPACE:-$PWD}"/patch11.16/0061-*.patch 2>/dev/null | grep -q .; then
+                echo "!!! qasf 修复补丁文件被回退：仍含 !compressed && !IsEqualGUID 排除条件 !!!"
+                exit 1
+              fi
+              if grep -q '!compressed && !IsEqualGUID' dlls/qasf/asfreader.c 2>/dev/null; then
+                echo "!!! qasf 修复未生效：dlls/qasf/asfreader.c 仍排除 MEDIATYPE_Video 的输出分配器 !!!"
+                exit 1
+              elif ! grep -q 'IWMReaderAdvanced2_SetAllocateForOutput' dlls/qasf/asfreader.c 2>/dev/null; then
+                echo "WARN: qasf 修复未应用（0061 补丁被跳过？）dlls/qasf/asfreader.c 无 IWMReaderAdvanced2_SetAllocateForOutput"
+              else
+                echo "OK: qasf 视频样本修复自检通过"
+              fi
               _fs=/tmp/wine-termux/inject_fshack_fsr.py
               mkdir -p /tmp/wine-termux
               [ -s "$_fs" ] || curl -fsSL --retry 2 -o "$_fs" "https://raw.githubusercontent.com/as14725836/termux-glibc-wine/main/patches/inject_fshack_fsr.py" \
@@ -3841,6 +3856,21 @@ jobs:
               python3 "$GITHUB_WORKSPACE/patches/apply_qasf_decoded_types.py" . || exit 1
               python3 "$GITHUB_WORKSPACE/patches/apply_qasf_reader_fixes.py" . || exit 1
               python3 "$GITHUB_WORKSPACE/patches/apply_video_sample_types.py" . || exit 1
+              # ---- qasf 视频样本修复自检（防补丁回退，见 2058f0f）----
+              if grep -rn '!compressed && !IsEqualGUID' \
+                   "${GITHUB_WORKSPACE:-$PWD}"/patches/adapted-11.18/*.patch \
+                   "${GITHUB_WORKSPACE:-$PWD}"/patch11.16/0061-*.patch 2>/dev/null | grep -q .; then
+                echo "!!! qasf 修复补丁文件被回退：仍含 !compressed && !IsEqualGUID 排除条件 !!!"
+                exit 1
+              fi
+              if grep -q '!compressed && !IsEqualGUID' dlls/qasf/asfreader.c 2>/dev/null; then
+                echo "!!! qasf 修复未生效：dlls/qasf/asfreader.c 仍排除 MEDIATYPE_Video 的输出分配器 !!!"
+                exit 1
+              elif ! grep -q 'IWMReaderAdvanced2_SetAllocateForOutput' dlls/qasf/asfreader.c 2>/dev/null; then
+                echo "WARN: qasf 修复未应用（0061 补丁被跳过？）dlls/qasf/asfreader.c 无 IWMReaderAdvanced2_SetAllocateForOutput"
+              else
+                echo "OK: qasf 视频样本修复自检通过"
+              fi
               echo "adapted-11.18 self-check: colour.c=$(ls dlls/quartz/colour.c 2>/dev/null || echo MISSING) dns=$(grep -c init_dns_config dlls/ntdll/unix/loader.c 2>/dev/null || echo 0)"
               if find . -name '*.rej' | head -1 | grep -q .; then echo 'WARN: 存在 .rej 文件:'; find . -name '*.rej' | head -5; fi
               # ---- adapted-11.18 end ----
