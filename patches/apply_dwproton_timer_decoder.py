@@ -64,8 +64,16 @@ def main(root):
     changes = []
     for name, fix in [('dlls/ntdll/unix/sync.c', timer), ('dlls/winegstreamer/video_decoder.c', decoder)]:
         path = root / name
+        if not path.exists():
+            print(f'WARN: 源树缺少 {name}，跳过对应补丁', file=sys.stderr)
+            continue
         original = path.read_text()
-        changes.append((path, original, fix(original)))
+        try:
+            result = fix(original)
+        except ValueError as error:
+            print(f'WARN: {name} 布局不匹配，跳过: {error}', file=sys.stderr)
+            continue
+        changes.append((path, original, result))
     for path, original, result in changes:
         if result != original:
             path.write_text(result)
