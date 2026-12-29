@@ -40,7 +40,6 @@ git -C "$SRC" rev-parse HEAD
 # Build only the PE module.  NOBOX64 skips the Linux box64 executable and
 # keeps this usable on an x86_64 GitHub runner with the ARM64EC cross toolchain.
 cmake -S "$SRC" -B "$SRC/build-box64ec" -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE="$SRC/wine/toolchain_mingw_arm64ec.cmake" \
   -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
   -DARM64=ON \
   -DARM_DYNAREC=ON \
