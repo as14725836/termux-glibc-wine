@@ -1,23 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Cap Valve/WoW64 SEH unwind loops (v6, anchor-tolerant).
-v6: the various Proton / arm64ec trees (GameNative, Pipetto, GE, ...) differ in
-the exact local variable block and in what they put inside the unwind loop, so
-the patch no longer rewrites the loop by matching its text.  It only inserts:
-  * the unwind-cap state variables right after the function's opening brace,
-  * the cap/stall checks right after the loop's opening brace,
-  * the call_teb_handlers: label in front of the LanguageHandler dispatch.
-Behaviour is the same as v5: hand stalled guard-page unwinds to the TEB handler
-chain, resume a guard page once, abort otherwise; only treat both PC and SP as
-a stall.
+"""Cap Valve/WoW64 SEH unwind loops (v7).
+
+v6: tolerant insertion (vars / stall check / label) instead of rewriting the loop.
+v7: also handle the older Wine 9 / Proton 9 layout, whose loops are called
+    call_function_handlers() (arm64) and call_stack_handlers() (x86_64).
+    Trees without any of the known SEH dispatch loops (e.g. Proton 9's
+    signal_arm64ec.c) now report "skip" instead of failing the build.
 """
 import re
 import sys
 from pathlib import Path
 
-MARK = 'WINE_SEH_UNWIND_LOOP_CAP_V6'
-OLD_MARKS = ('WINE_SEH_UNWIND_LOOP_CAP_V5', MARK)
+MARK = 'WINE_SEH_UNWIND_LOOP_CAP_V7'
+OLD_MARKS = ('WINE_SEH_UNWIND_LOOP_CAP_V5', 'WINE_SEH_UNWIND_LOOP_CAP_V6', MARK)
 CAP = 4096
 STUCK_LIMIT = 3
+FUNCS = ('call_seh_handlers', 'call_function_handlers', 'call_stack_handlers')
 
 STALL = """\
             if (rec->ExceptionCode == STATUS_GUARD_PAGE_VIOLATION)
@@ -36,7 +34,6 @@ STALL = """\
             }
             break;
 """
-
 LOOP_BLOCK = """\
         /* @MARK@ */
         if (have_state && @PC@ == last_pc && @SP@ == last_sp)
@@ -59,7 +56,6 @@ LOOP_BLOCK = """\
             ERR( "seh unwind loop: too many frames, aborting\\n" );
 @STALL@        }
 """
-
 VARS = """\
     ULONG64 last_sp = 0; /* @MARK@ */
     ULONG_PTR last_pc = 0;
@@ -80,16 +76,24 @@ def sub(text, pc, sp):
             .replace('@STALL@', STALL))
 
 
+def find_func(src):
+    best = None
+    for name in FUNCS:
+        pat = (r'\b' + name + r'\s*\(\s*EXCEPTION_RECORD\s*\*\s*rec\s*,\s*CONTEXT\s*\*\s*orig_context\s*\)')
+        m = re.search(pat, src)
+        if m and (best is None or m.start() < best[0]):
+            best = (m.start(), name)
+    return best
+
+
 def cap_file(path, kind):
     src = path.read_text(errors='surrogateescape')
     if any(m in src for m in OLD_MARKS):
         return 'already'
-
-    marker = 'NTSTATUS call_seh_handlers( EXCEPTION_RECORD *rec, CONTEXT *orig_context )'
-    i = src.find(marker)
-    if i < 0:
-        return 'no-match:func'
-
+    found = find_func(src)
+    if found is None:
+        return 'skip'
+    i = found[0]
     brace = src.find('{', i)
     if brace < 0 or brace > i + 400:
         return 'no-match:brace'
@@ -109,13 +113,11 @@ def cap_file(path, kind):
         return 'no-match:loop'
     pc, sp = vars_for(kind)
     src = src[:nl + 1] + sub(LOOP_BLOCK, pc, sp) + src[nl + 1:]
-
     m = re.search(r'\n([ \t]*)if \(dispatch\.LanguageHandler\)', src[i:])
     if not m:
         return 'no-match:lh'
     pos = i + m.start() + 1
     src = src[:pos] + '    call_teb_handlers:\n' + src[pos:]
-
     path.write_text(src, errors='surrogateescape')
     return 'injected'
 
