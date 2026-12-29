@@ -120,6 +120,16 @@ if [[ ${FEX_OFFICIAL_PATCHES:-false} != true ]]; then
     echo "=== [Termux patch] FEX DIV/IDIV 除零 -> FAULT_SIGFPE (Windows #DE) ==="
     python3 "${GITHUB_WORKSPACE}/patches/fex/div-zero-exception.py" /opt/fex-src
   fi
+  # ---- [Termux patch] 64 位 DIV/IDIV：Quotient/Remainder 与已 kill 的 Lower/Divisor 别名 ----
+  # 分配器先把本指令被 kill 的源寄存器放回空闲池再分配目标（取编号最小的空闲），
+  # 于是 Quotient 可能落到 Divisor 的宿主寄存器上；随后的 msub 读到被覆盖的除数，
+  # 余数算成 Lower - q*q（q=1 时就是 key-1）-> 查表索引偏移 -> 解引用垃圾指针崩溃。
+  # 改成先算进 scratch（TMP1..TMP4）再搬回 Quotient/Remainder。
+  if [ -f "${GITHUB_WORKSPACE}/patches/fex/div-alias-safe.py" ]; then
+    echo "=== [Termux patch] FEX 64 位 DIV/IDIV 别名安全 ==="
+    python3 "${GITHUB_WORKSPACE}/patches/fex/div-alias-safe.py" /opt/fex-src \
+      || { echo "::error::FEX DIV 别名安全补丁未应用"; exit 1; }
+  fi
   # ---- [Termux patch] 异常 RIP 精确化：每条 x86 指令都写 _GuestOpcode RIP 表项 ----
   # RestoreRIPFromHostPC() 只能靠 block 内 RIP 表回推 guest RIP，而 RIP 表项只在
   # ExtendedDebugInfo(=Config.GDBSymbols()，需 ENABLE_GDB_SYMBOLS，未编入会 ERROR_AND_DIE)
