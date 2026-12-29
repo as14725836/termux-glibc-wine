@@ -297,7 +297,14 @@ def apply(root, mf_only=False):
     if mf_only:
         # Queue a refcounted topology node before gating the release callback.
         hunks = [h for h in hunks if h['commit'] == '911cd90']
-    paths = {h['file'] for h in hunks} | {f for _, f, _ in MF_FIXES}
+    fixes = MF_FIXES
+    paths = {h['file'] for h in hunks} | {f for _, f, _ in fixes}
+    missing = sorted(f for f in paths if not (root / f).is_file())
+    if missing:
+        print('WARN: 源树缺少文件，跳过对应媒体补丁: ' + ', '.join(missing))
+        hunks = [h for h in hunks if h['file'] not in missing]
+        fixes = tuple(item for item in fixes if item[1] not in missing)
+        paths -= set(missing)
     texts = {f: (root / f).read_text() for f in paths}
     original = dict(texts)
     reports = []
@@ -437,10 +444,10 @@ def apply(root, mf_only=False):
             text = replace(text, old, new)
         texts[f] = text
         reports.append((c, f, 'applied' if text != original[f] else 'already'))
-    session = texts['dlls/mf/session.c']
+    session = texts.get('dlls/mf/session.c', '')
     if 'u.transform.async' in session and not re.search(r'\bBOOL\s+async\s*;', session):
         raise ValueError('Transform async access without a field declaration')
-    for label, f, fix in MF_FIXES:
+    for label, f, fix in fixes:
         before = texts[f]
         texts[f] = fix(before)
         if fix(texts[f]) != texts[f]:
