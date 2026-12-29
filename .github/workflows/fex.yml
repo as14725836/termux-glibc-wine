@@ -893,13 +893,13 @@ jobs:
           echo "=== box64ec DLL 检查（与 FEX dll 同目录）==="
           if [ -f /tmp/fex-verify/fex/box64ec.dll ]; then
             file /tmp/fex-verify/fex/box64ec.dll
-            python3 - <<'PY'
-            import struct
-            p='/tmp/fex-verify/fex/box64ec.dll'
-            d=open(p,'rb').read(); o=struct.unpack_from('<I',d,0x3c)[0]; m=struct.unpack_from('<H',d,o+4)[0]
-            print('box64ec.dll machine=0x%04x' % m)
-            assert m == 0xa641, 'box64ec.dll must be ARM64EC (0xa641)'
-            PY
+          python3 - <<'PY'
+          import struct
+          p='/tmp/fex-verify/fex/box64ec.dll'
+          d=open(p,'rb').read(); o=struct.unpack_from('<I',d,0x3c)[0]; m=struct.unpack_from('<H',d,o+4)[0]
+          print('box64ec.dll machine=0x%04x' % m)
+          assert m == 0xa641, 'box64ec.dll must be ARM64EC (0xa641)'
+          PY
           else
             echo "(未包含 box64ec.dll)"
           fi
