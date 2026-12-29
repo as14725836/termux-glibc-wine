@@ -1410,9 +1410,10 @@ jobs:
         run: |
           set -euo pipefail
           SRC="${WINE_SOURCE_DIR}/source"
-          [ -d "$SRC/dlls/winegstreamer" ] || {
-            echo "ERROR: winegstreamer 源码目录不存在: $SRC" >&2; exit 1;
-          }
+          if [ ! -d "$SRC/dlls/winegstreamer" ]; then
+            echo "::warning::winegstreamer 源码目录不存在: $SRC/dlls/winegstreamer，跳过 9c3f05c 动态视频尺寸修复"
+            exit 0
+          fi
           # Equivalent to as14725836/wine@9c3f05cd80004527b3d633cbdf72caa18ecc7445.
           _out="$(python3 "$GITHUB_WORKSPACE/patches/inject_winegstreamer_videoscale.py" "$SRC")" || {
             printf '%s\n' "$_out"; exit 1;
