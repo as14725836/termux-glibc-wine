@@ -898,7 +898,8 @@ jobs:
           p='/tmp/fex-verify/fex/box64ec.dll'
           d=open(p,'rb').read(); o=struct.unpack_from('<I',d,0x3c)[0]; m=struct.unpack_from('<H',d,o+4)[0]
           print('box64ec.dll machine=0x%04x' % m)
-          assert m == 0xa641, 'box64ec.dll must be ARM64EC (0xa641)'
+          # 上游非 WoA 的 box64ec.dll（llvm-mingw arm64ec 工具链）PE 头即 0x8664；ARM64EC 对象也可能出 0xa641。
+          assert m in (0x8664, 0xa641), 'unexpected box64ec.dll machine: 0x%04x' % m
           PY
           else
             echo "(未包含 box64ec.dll)"
