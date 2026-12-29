@@ -461,6 +461,18 @@ def apply(root, mf_only=False):
             reports.append((label, f, f'skipped: {error}'))
             continue
         reports.append((label, f, 'already' if texts[f] == before else 'applied'))
+    # Normalize 4-arg calls after the 27dea18 signature gained BOOL queued.
+    _sess = texts.get('dlls/mf/session.c')
+    if _sess and re.search(r'session_deliver_sample_to_node\([^;{]*?IMFSample\s*\*\s*sample\s*,\s*BOOL\s+queued\)', _sess):
+        def _norm_call(m):
+            parts = m.group(1).split(',')
+            if len(parts) == 4 and parts[0].strip() == 'session':
+                return 'session_deliver_sample_to_node(%s, FALSE)' % ', '.join(p.strip() for p in parts)
+            return m.group(0)
+        _fixed = re.sub(r'\bsession_deliver_sample_to_node\s*\(([^()]*)\)', _norm_call, _sess)
+        if _fixed != _sess:
+            texts['dlls/mf/session.c'] = _fixed
+            reports.append(('normalize', 'dlls/mf/session.c', 'applied: 4-arg calls -> queued=FALSE'))
     for f, text in texts.items():
         if text != original[f]:
             (root / f).write_text(text)
