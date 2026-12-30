@@ -1577,6 +1577,7 @@ jobs:
           _P="${GITHUB_WORKSPACE}/patches"
           if [ -f dlls/evr/evr.c ]; then
             python3 -B "$_P/apply_wine_evr_fixes.py" "$PWD" || echo "WARN: evr-input-format inject"
+            python3 -B "$_P/apply_wine_quartz_connect_fix.py" "$PWD" || echo "WARN: quartz-connect inject"
           else
             echo "WARN: dlls/evr/evr.c missing, skip evr-input-format inject"
           fi
