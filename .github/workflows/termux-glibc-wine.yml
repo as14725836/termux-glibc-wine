@@ -1064,6 +1064,27 @@ jobs:
           # Themida 加壳在 wow64 下反复触发特权指令异常导致卡死；
           # 在 Wow64RaiseException 中直接步进跳过明确的特权指令。
           python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_skip_priv.py" "$SRC"
+      - name: wow64 KnownDlls 模块路径使用 syswow64（所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          # 32 位 wow64 进程从 \KnownDlls32 加载 kernel32 时，Wine 用硬编码的
+          # C:\windows\system32\ 生成模块 FullDllName，而 GetSystemWow64DirectoryA
+          # 返回 C:\windows\syswow64，KiriKiri 的 mecha_con.tpm 认证会比较两者，
+          # 不一致即报 "unrecognized kernel32 module"。按 WowTebOffset 选择目录。
+          _out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_ntdll_known_dll_syswow64_path.py" "$SRC" | tail -1)"
+          echo "KnownDlls syswow64 path: $_out"
+          case "$_out" in
+            injected|already) ;;
+            skip:*) echo "WARN: KnownDlls syswow64 path skipped: $_out" ;;
+            *) echo "ERROR: KnownDlls syswow64 path failed: $_out" >&2; exit 1 ;;
+          esac
 
 
       - name: 应用 MF MediaEngine frame-server 修复（as14725836/wine 7 个提交）
@@ -3245,6 +3266,27 @@ jobs:
           # Themida 加壳在 wow64 下反复触发特权指令异常导致卡死；
           # 在 Wow64RaiseException 中直接步进跳过明确的特权指令。
           python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_skip_priv.py" "$SRC"
+      - name: wow64 KnownDlls 模块路径使用 syswow64（所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          # 32 位 wow64 进程从 \KnownDlls32 加载 kernel32 时，Wine 用硬编码的
+          # C:\windows\system32\ 生成模块 FullDllName，而 GetSystemWow64DirectoryA
+          # 返回 C:\windows\syswow64，KiriKiri 的 mecha_con.tpm 认证会比较两者，
+          # 不一致即报 "unrecognized kernel32 module"。按 WowTebOffset 选择目录。
+          _out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_ntdll_known_dll_syswow64_path.py" "$SRC" | tail -1)"
+          echo "KnownDlls syswow64 path: $_out"
+          case "$_out" in
+            injected|already) ;;
+            skip:*) echo "WARN: KnownDlls syswow64 path skipped: $_out" ;;
+            *) echo "ERROR: KnownDlls syswow64 path failed: $_out" >&2; exit 1 ;;
+          esac
 
 
       - name: 应用 MF MediaEngine frame-server 修复（as14725836/wine 7 个提交）
