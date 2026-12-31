@@ -708,6 +708,19 @@ jobs:
               *) echo "ERROR: arm64ec x86 asm guard failed: $_x86_out" >&2; exit 1 ;;
             esac
           fi
+          # arm64ec 的 FlushInstructionCache 上游用 naked asm + 手写 .seh，
+          # 当前 clang 校验报 Incorrect size for #FlushInstructionCache prologue；
+          # 这里改成纯 C 转发到 flush_instruction_cache（幂等）。
+          _ica="$GITHUB_WORKSPACE/patches/inject_arm64ec_icache_forwarder.py"
+          if [ -f "$_ica" ]; then
+            _ica_out="$(python3 "$_ica" "$PWD" 2>&1)" || _ica_out="error"
+            printf '%s\n' "$_ica_out"
+            _ica_res="$(printf '%s\n' "$_ica_out" | tail -n 1)"
+            case "$_ica_res" in
+              injected|already|skip) echo "OK: arm64ec icache forwarder ($_ica_res)" ;;
+              *) echo "ERROR: arm64ec icache forwarder failed: $_ica_out" >&2; exit 1 ;;
+            esac
+          fi
           # 屏蔽首次 wineboot 初始化时的 mono/gecko 下载提示（所有 Proton 分支，幂等）
           # 对应 as14725836/termux-glibc-wine 的 mono/gecko 系列提交。
           MONO_GECKO_DISABLE_PY="$GITHUB_WORKSPACE/patches/bruno/optional/disable_mono_gecko_prompt.py"
@@ -2771,6 +2784,19 @@ jobs:
             case "$_x86_res" in
               injected|already|skip) echo "OK: arm64ec x86 asm guard ($_x86_res)" ;;
               *) echo "ERROR: arm64ec x86 asm guard failed: $_x86_out" >&2; exit 1 ;;
+            esac
+          fi
+          # arm64ec 的 FlushInstructionCache 上游用 naked asm + 手写 .seh，
+          # 当前 clang 校验报 Incorrect size for #FlushInstructionCache prologue；
+          # 这里改成纯 C 转发到 flush_instruction_cache（幂等）。
+          _ica="$GITHUB_WORKSPACE/patches/inject_arm64ec_icache_forwarder.py"
+          if [ -f "$_ica" ]; then
+            _ica_out="$(python3 "$_ica" "$PWD" 2>&1)" || _ica_out="error"
+            printf '%s\n' "$_ica_out"
+            _ica_res="$(printf '%s\n' "$_ica_out" | tail -n 1)"
+            case "$_ica_res" in
+              injected|already|skip) echo "OK: arm64ec icache forwarder ($_ica_res)" ;;
+              *) echo "ERROR: arm64ec icache forwarder failed: $_ica_out" >&2; exit 1 ;;
             esac
           fi
           # 屏蔽首次 wineboot 初始化时的 mono/gecko 下载提示（所有 Wine 分支，幂等）

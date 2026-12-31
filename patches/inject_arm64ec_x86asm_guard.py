@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 
 COND = re.compile(r'^[ \t]*#[ \t]*(if|ifdef|ifndef)\b(.*)$')
+ELSE = re.compile(r'^[ \t]*#[ \t]*(else|elif)\b')
 ENDIF = re.compile(r'^[ \t]*#[ \t]*endif\b')
 ASM_KW = re.compile(r'\b(?:__asm__|__asm|asm)\b')
 
@@ -77,6 +78,9 @@ def patch_file(path):
             while j < n:
                 if COND.match(lines[j]):
                     depth += 1
+                elif ELSE.match(lines[j]) and depth == 1:
+                    # 只看 x86 分支本身：后面的 #else/#elif 分支（arm64/arm64ec 等）不算
+                    break
                 elif ENDIF.match(lines[j]):
                     depth -= 1
                     if depth == 0:
