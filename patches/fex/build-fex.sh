@@ -165,6 +165,16 @@ if [[ ${FEX_OFFICIAL_PATCHES:-false} != true ]]; then
     python3 "${GITHUB_WORKSPACE}/patches/fex/diskcache-smc-extents.py" /opt/fex-src \
       || { echo "::error::FEX DiskCache SMC 区间补丁未应用"; exit 1; }
   fi
+  # ---- [Termux patch] DiskCache 多重块条目不缓存（FEX_DISKCACHE=1 + FEX_MULTIBLOCK=1 定点 0xC0000005）----
+  # 实测：DISKCACHE=1 + MULTIBLOCK=0 正常；DISKCACHE=1 + MULTIBLOCK=1 每次都在 guest 0x409E7A
+  # 取非法/NULL 地址（补了代码页 span 登记与 extents 自检后依旧复现）。磁盘条目只保存宿主代码
+  # 与 entrypoint，重放后与现场编译的多块不等价 -> 只缓存单块编译单元，并把 FormatVersion +1
+  # 让旧库里的多重块条目随 MachineBucketHash 变化被自动清理。
+  if [ -f "${GITHUB_WORKSPACE}/patches/fex/diskcache-skip-multiblock.py" ]; then
+    echo "=== [Termux patch] FEX DiskCache 跳过多重块缓存 ==="
+    python3 "${GITHUB_WORKSPACE}/patches/fex/diskcache-skip-multiblock.py" /opt/fex-src \
+      || { echo "::error::FEX DiskCache 多重块缓存跳过补丁未应用"; exit 1; }
+  fi
 
   # ---- [termux-align] wine <-> libwow64fex WOW64 bridge interface alignment ----
   if [ -f "${GITHUB_WORKSPACE}/patches/fex/wow64-bridge-bytes.py" ]; then
