@@ -1549,10 +1549,10 @@ jobs:
                 _out="$(patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_u" 2>&1)" || true
                 if echo "$_out" | grep -qE 'FAILED|hunk ignored|can.t find file'; then
                   _alt="${GITHUB_WORKSPACE:-$PWD}/patches/adapted-11.18/${_up%.patch}-proton11.patch"
-                  if [ -f "$_alt" ] && patch -p1 --batch --forward --no-backup-if-mismatch < "$_alt" >/dev/null 2>&1; then
+                  if [ -f "$_alt" ] &&                      patch -p1 --batch --dry-run --forward --no-backup-if-mismatch < "$_alt" >/dev/null 2>&1 &&                      patch -p1 --batch --forward --no-backup-if-mismatch < "$_alt" >/dev/null 2>&1; then
                     echo "OK  : $(basename "$_alt") 已应用（proton 11.0 布局变体）"; continue
                   fi
-                  echo "SKIP: $_up 不兼容"; continue
+                  echo "SKIP: $_up 不兼容（回退变体也未干净应用）"; continue
                 fi
                 patch -p1 --batch --forward --no-backup-if-mismatch < "$_u" >/dev/null 2>&1 && echo "OK: $_up" || echo "SKIP: $_up 失败"
               done
@@ -1571,6 +1571,9 @@ jobs:
                 exit 1
               elif ! grep -q 'IWMReaderAdvanced2_SetAllocateForOutput' dlls/qasf/asfreader.c 2>/dev/null; then
                 echo "WARN: qasf 修复未应用（0061 补丁被跳过？）dlls/qasf/asfreader.c 无 IWMReaderAdvanced2_SetAllocateForOutput"
+              elif grep -q '!compressed' dlls/qasf/asfreader.c 2>/dev/null &&                    ! grep -q 'BOOL compressed' dlls/qasf/asfreader.c 2>/dev/null; then
+                echo "!!! qasf 补丁应用不完整：存在 !compressed 但缺少 compressed 声明 !!!"
+                exit 1
               else
                 echo "OK: qasf 视频样本修复自检通过"
               fi
@@ -4034,6 +4037,9 @@ jobs:
                 exit 1
               elif ! grep -q 'IWMReaderAdvanced2_SetAllocateForOutput' dlls/qasf/asfreader.c 2>/dev/null; then
                 echo "WARN: qasf 修复未应用（0061 补丁被跳过？）dlls/qasf/asfreader.c 无 IWMReaderAdvanced2_SetAllocateForOutput"
+              elif grep -q '!compressed' dlls/qasf/asfreader.c 2>/dev/null &&                    ! grep -q 'BOOL compressed' dlls/qasf/asfreader.c 2>/dev/null; then
+                echo "!!! qasf 补丁应用不完整：存在 !compressed 但缺少 compressed 声明 !!!"
+                exit 1
               else
                 echo "OK: qasf 视频样本修复自检通过"
               fi
