@@ -520,6 +520,20 @@ jobs:
           set -eux
 
           apt-get update
+          # 规避 Debian 安全仓库跨架构发布不同步：
+          # linux-libc-dev 为 Multi-Arch: same，amd64/arm64 版本不一致时无法共存，
+          # 会导致 libc6-dev:arm64 依赖解析失败（not installable）。
+          # 自动选取双架构共有的最高版本并锁定。
+          llcd_common="$({
+            apt-cache madison linux-libc-dev:amd64 | awk -F'|' '{gsub(/ /,"",$2); print $2}'
+            apt-cache madison linux-libc-dev:arm64 | awk -F'|' '{gsub(/ /,"",$2); print $2}'
+          } | sort | uniq -d | sort -V | tail -1)"
+          echo "linux-libc-dev common version: ${llcd_common}"
+          if [ -n "${llcd_common}" ]; then
+            printf 'Package: linux-libc-dev\nPin: version %s\nPin-Priority: 1001\n' "${llcd_common}" > /etc/apt/preferences.d/linux-libc-dev
+            apt-get install -y --allow-downgrades linux-libc-dev:amd64="${llcd_common}" linux-libc-dev:arm64="${llcd_common}"
+          fi
+
 
           apt-get install -y --no-install-recommends \
             autoconf \
