@@ -9,32 +9,33 @@ import re
 import subprocess
 import sys
 
+# WinNative-Emu/proton-wine was removed: the repository now answers 404, so
+# `git ls-remote` failed and every dispatch using the default selection aborted
+# at the resolve step before anything was built. The first entry is the default
+# proton_repo, so keep the actively built source (dwproton) on top.
 REPOSITORIES = {
-    "WinNative-Emu/proton-wine": "https://github.com/WinNative-Emu/proton-wine.git",
-    "Pipetto-crypto/wine": "https://github.com/Pipetto-crypto/wine.git",
-    "GameNative/proton-wine": "https://github.com/GameNative/proton-wine.git",
     "dawn.wine/dawn-winery/wine-dwproton": "https://dawn.wine/dawn-winery/wine-dwproton.git",
     "dawn.wine/dawn-winery/dwproton": "https://dawn.wine/dawn-winery/dwproton.git",
+    "Pipetto-crypto/wine": "https://github.com/Pipetto-crypto/wine.git",
+    "GameNative/proton-wine": "https://github.com/GameNative/proton-wine.git",
     "ValveSoftware/Proton": "https://github.com/ValveSoftware/Proton.git",
 }
 BRANCH_INPUTS = {
-    "WinNative-Emu/proton-wine": "proton_branch_winnative",
-    "Pipetto-crypto/wine": "proton_branch_pipetto",
-    "GameNative/proton-wine": "proton_branch_gamenative",
     "dawn.wine/dawn-winery/wine-dwproton": "proton_branch_dwproton",
     "dawn.wine/dawn-winery/dwproton": "proton_branch_dwproton_main",
+    "Pipetto-crypto/wine": "proton_branch_pipetto",
+    "GameNative/proton-wine": "proton_branch_gamenative",
     "ValveSoftware/Proton": "proton_branch_valve",
 }
 PREFERRED_BRANCHES = {
-    "WinNative-Emu/proton-wine": "proton_11.0",
-    "Pipetto-crypto/wine": "master",
-    "GameNative/proton-wine": "proton_11.0-2",
     "dawn.wine/dawn-winery/wine-dwproton": "dwproton/11.0-18",
     "dawn.wine/dawn-winery/dwproton": "dwproton/11.0-18",
+    "Pipetto-crypto/wine": "arm64ec",
+    "GameNative/proton-wine": "proton_11.0-2",
     "ValveSoftware/Proton": "proton_11.0",
 }
 SEPARATOR = " · "
-DEFAULT_SOURCE = "WinNative-Emu/proton-wine · proton_11.0"
+DEFAULT_SOURCE = "dawn.wine/dawn-winery/wine-dwproton · dwproton/11.0-18"
 BEGIN = "      # BEGIN GENERATED PROTON SOURCES\n"
 END = "      # END GENERATED PROTON SOURCES\n"
 ROOT = Path(__file__).resolve().parents[2]

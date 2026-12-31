@@ -81,7 +81,8 @@ class SourceChoicesTest(unittest.TestCase):
     def test_schedule_and_empty_branch_use_synchronized_defaults(self):
         block = choices.render(self.catalog())
         with patch.object(choices.Path, 'read_text', return_value=block):
-            self.assertEqual(choices.selection_from_inputs({}), 'WinNative-Emu/proton-wine · main')
+            self.assertEqual(choices.selection_from_inputs({}),
+                             next(iter(choices.REPOSITORIES)) + choices.SEPARATOR + 'main')
             self.assertEqual(choices.selection_from_inputs({'PROTON_REPO': 'ValveSoftware/Proton'}), 'ValveSoftware/Proton · main')
 
     def test_sync_preserves_per_repository_defaults(self):
@@ -113,11 +114,29 @@ class SourceChoicesTest(unittest.TestCase):
     def test_deleted_branch_fails_without_export(self):
         with patch.object(choices, "branches", return_value=["main"]):
             with self.assertRaisesRegex(ValueError, "no longer exists"):
-                choices.resolve("WinNative-Emu/proton-wine · removed")
+                choices.resolve("ValveSoftware/Proton · removed")
+
+    def test_dead_winnative_repository_is_not_offered(self):
+        # The repository answers 404, so it must not stay in the dispatch menu:
+        # git ls-remote fails there and aborts before any build starts.
+        self.assertNotIn("WinNative-Emu/proton-wine", choices.REPOSITORIES)
+        self.assertNotIn("WinNative-Emu/proton-wine", choices.BRANCH_INPUTS)
+        self.assertNotIn("WinNative-Emu/proton-wine", choices.PREFERRED_BRANCHES)
+        self.assertNotIn("WinNative", choices.render(self.catalog()))
+        self.assertFalse(choices.DEFAULT_SOURCE.startswith("WinNative"))
+
+    def test_default_sources_are_reachable_entries(self):
+        repo, branch = choices.DEFAULT_SOURCE.split(choices.SEPARATOR, 1)
+        self.assertIn(repo, choices.REPOSITORIES)
+        self.assertIn(repo, choices.BRANCH_INPUTS)
+        self.assertEqual(branch, choices.PREFERRED_BRANCHES[repo])
+        self.assertEqual(choices.render(self.catalog()).split('      proton_repo:', 1)[1]
+                         .split('        type: choice', 1)[0].split('        default: ')[1]
+                         .strip(), repr(repo).replace("'", '"'))
 
     def test_invalid_selection_and_environment_injection(self):
-        for selection in ["main", "unknown/repo · main", "WinNative-Emu/proton-wine · main\nBAD=yes",
-                          "WinNative-Emu/proton-wine · --help", "WinNative-Emu/proton-wine · "]:
+        for selection in ["main", "unknown/repo · main", "ValveSoftware/Proton · main\nBAD=yes",
+                          "ValveSoftware/Proton · --help", "ValveSoftware/Proton · "]:
             with self.subTest(selection=selection):
                 with self.assertRaises((ValueError, subprocess.CalledProcessError)):
                     choices.resolve(selection)
