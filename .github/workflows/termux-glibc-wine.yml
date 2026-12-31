@@ -1103,7 +1103,7 @@ jobs:
             fi
           fi
           if [ -z "$SRC" ]; then
-            echo "ERROR: Wine 源码目录不存在 (WINE_SOURCE_DIR=${WINE_SOURCE_DIR:-<unset>}, WINE_SOURCE_TREE=${WINE_SOURCE_TREE:-<unset>}, marker=$(cat /tmp/wine_srcdir.txt 2>/dev/null || echo <missing>))" >&2
+            echo "ERROR: Wine 源码目录不存在 (WINE_SOURCE_DIR=${WINE_SOURCE_DIR:-UNSET}, WINE_SOURCE_TREE=${WINE_SOURCE_TREE:-UNSET}, marker=$(cat /tmp/wine_srcdir.txt 2>/dev/null || echo MISSING))" >&2
             exit 1
           fi
           echo "Wine source: $SRC"
@@ -3340,7 +3340,7 @@ jobs:
             fi
           fi
           if [ -z "$SRC" ]; then
-            echo "ERROR: Wine 源码目录不存在 (WINE_SOURCE_DIR=${WINE_SOURCE_DIR:-<unset>}, WINE_SOURCE_TREE=${WINE_SOURCE_TREE:-<unset>}, marker=$(cat /tmp/wine_srcdir.txt 2>/dev/null || echo <missing>))" >&2
+            echo "ERROR: Wine 源码目录不存在 (WINE_SOURCE_DIR=${WINE_SOURCE_DIR:-UNSET}, WINE_SOURCE_TREE=${WINE_SOURCE_TREE:-UNSET}, marker=$(cat /tmp/wine_srcdir.txt 2>/dev/null || echo MISSING))" >&2
             exit 1
           fi
           echo "Wine source: $SRC"
