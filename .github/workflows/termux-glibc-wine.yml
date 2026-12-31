@@ -695,6 +695,19 @@ jobs:
               *)        echo "ERROR: LdrLoadDll UNICODE_STRING.Length guard failed (proton: $PROTON_BRANCH): $_out" >&2; exit 1 ;;
             esac
           fi
+          # arm64ec 目标同样定义 __x86_64__，需屏蔽仅 x86-64 有效的汇编块
+          # （如 ntoskrnl.exe 的 PsGetContextThread / __chkstk），否则 clang 报
+          # "unknown token in expression" / "Incorrect size for ... prologue"。幂等。
+          _x86asm="$GITHUB_WORKSPACE/patches/inject_arm64ec_x86asm_guard.py"
+          if [ -f "$_x86asm" ]; then
+            _x86_out="$(python3 "$_x86asm" "$PWD" 2>&1)" || _x86_out="error"
+            printf '%s\n' "$_x86_out"
+            _x86_res="$(printf '%s\n' "$_x86_out" | tail -n 1)"
+            case "$_x86_res" in
+              injected|already|skip) echo "OK: arm64ec x86 asm guard ($_x86_res)" ;;
+              *) echo "ERROR: arm64ec x86 asm guard failed: $_x86_out" >&2; exit 1 ;;
+            esac
+          fi
           # 屏蔽首次 wineboot 初始化时的 mono/gecko 下载提示（所有 Proton 分支，幂等）
           # 对应 as14725836/termux-glibc-wine 的 mono/gecko 系列提交。
           MONO_GECKO_DISABLE_PY="$GITHUB_WORKSPACE/patches/bruno/optional/disable_mono_gecko_prompt.py"
@@ -2745,6 +2758,19 @@ jobs:
               already)  echo "OK(already): LdrLoadDll UNICODE_STRING.Length guard present (wine: $WINE_BRANCH)" ;;
               skip)     echo "WARN: LdrLoadDll UNICODE_STRING.Length guard skipped (wine: $WINE_BRANCH)" ;;
               *)        echo "ERROR: LdrLoadDll UNICODE_STRING.Length guard failed (wine: $WINE_BRANCH): $_out" >&2; exit 1 ;;
+            esac
+          fi
+          # arm64ec 目标同样定义 __x86_64__，需屏蔽仅 x86-64 有效的汇编块
+          # （如 ntoskrnl.exe 的 PsGetContextThread / __chkstk），否则 clang 报
+          # "unknown token in expression" / "Incorrect size for ... prologue"。幂等。
+          _x86asm="$GITHUB_WORKSPACE/patches/inject_arm64ec_x86asm_guard.py"
+          if [ -f "$_x86asm" ]; then
+            _x86_out="$(python3 "$_x86asm" "$PWD" 2>&1)" || _x86_out="error"
+            printf '%s\n' "$_x86_out"
+            _x86_res="$(printf '%s\n' "$_x86_out" | tail -n 1)"
+            case "$_x86_res" in
+              injected|already|skip) echo "OK: arm64ec x86 asm guard ($_x86_res)" ;;
+              *) echo "ERROR: arm64ec x86 asm guard failed: $_x86_out" >&2; exit 1 ;;
             esac
           fi
           # 屏蔽首次 wineboot 初始化时的 mono/gecko 下载提示（所有 Wine 分支，幂等）
