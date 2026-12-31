@@ -1585,11 +1585,9 @@ jobs:
         shell: bash
         run: |
           set -e
-          SRC="${WINE_SOURCE_DIR:-}"
-          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
-            SRC="$(cat /tmp/wine_srcdir.txt)"
-          fi
-          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          SRC="${WINE_SOURCE_DIR}/source"
+          [ -d "$SRC/dlls/ntdll" ] || SRC="${WINE_SOURCE_DIR:-}"
+          [ -d "$SRC/dlls/ntdll" ] || { echo "ERROR: Wine 源码目录不存在: $SRC" >&2; exit 1; }
           echo "Wine source: $SRC"
           # 加壳程序（Themida 等）启动阶段会循环查询 7 个 SYSTEM_INFORMATION_CLASS：
           # 7 SystemDeviceInformation / 18 SystemPageFileInformation /
