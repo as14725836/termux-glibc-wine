@@ -156,6 +156,15 @@ if [[ ${FEX_OFFICIAL_PATCHES:-false} != true ]]; then
     python3 "${GITHUB_WORKSPACE}/patches/fex/smc-mtrack-rwx-full.py" /opt/fex-src \
       || { echo "::error::FEX SMC 混合模式补丁未应用"; exit 1; }
   fi
+  # ---- [Termux patch] DiskCache 多重块/SMC：命中路径按整段 span 登记代码页 + extents 自检 ----
+  # 实测 ikkon_Claude3.7sonnet.exe 在 FEX_DISKCACHE=1 + FEX_MULTIBLOCK=1 下随机 0xC0000005；
+  # 命中路径只登记被哈希的精确 extents 所在的页，in-block data 与多块空洞所在页漏登记，
+  # guest 改写这些页时本 block 不失效 -> 旧宿主代码继续用旧数据。
+  if [ -f "${GITHUB_WORKSPACE}/patches/fex/diskcache-smc-extents.py" ]; then
+    echo "=== [Termux patch] FEX DiskCache SMC 区间 / extents 校验 ==="
+    python3 "${GITHUB_WORKSPACE}/patches/fex/diskcache-smc-extents.py" /opt/fex-src \
+      || { echo "::error::FEX DiskCache SMC 区间补丁未应用"; exit 1; }
+  fi
 
   # ---- [termux-align] wine <-> libwow64fex WOW64 bridge interface alignment ----
   if [ -f "${GITHUB_WORKSPACE}/patches/fex/wow64-bridge-bytes.py" ]; then
