@@ -151,6 +151,11 @@ if [[ ${FEX_OFFICIAL_PATCHES:-false} != true ]]; then
   else
     echo "Skipping full SMC patch on legacy tracker"
   fi
+  # ---- [Termux patch] mtrack 下对 guest RWX 页走 full 指令校验（混合 SMC 检测）----
+  if [ -f "${GITHUB_WORKSPACE}/patches/fex/smc-mtrack-rwx-full.py" ]; then
+    python3 "${GITHUB_WORKSPACE}/patches/fex/smc-mtrack-rwx-full.py" /opt/fex-src \
+      || { echo "::error::FEX SMC 混合模式补丁未应用"; exit 1; }
+  fi
 
   # ---- [termux-align] wine <-> libwow64fex WOW64 bridge interface alignment ----
   if [ -f "${GITHUB_WORKSPACE}/patches/fex/wow64-bridge-bytes.py" ]; then
