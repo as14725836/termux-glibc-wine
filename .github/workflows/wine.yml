@@ -1581,6 +1581,31 @@ jobs:
             skip:*) echo "WARN: KnownDlls syswow64 path skipped: $_out" ;;
             *) echo "ERROR: KnownDlls syswow64 path failed: $_out" >&2; exit 1 ;;
           esac
+      - name: wow64 补齐 NtQuerySystemInformation 缺失的 class（所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          # 加壳程序（Themida 等）启动阶段会循环查询 7 个 SYSTEM_INFORMATION_CLASS：
+          # 7 SystemDeviceInformation / 18 SystemPageFileInformation /
+          # 33 SystemExceptionInformation / 42 SystemProcessorIdleInformation /
+          # 45 SystemLookasideInformation / 61 SystemProcessorPowerInformation /
+          # 80 SystemMemoryListInformation。Wine 的 ntdll 与 wow64 层都未实现，
+          # 返回 STATUS_INVALID_INFO_CLASS 且不写缓冲区；调用方按 Windows 语义
+          # 假定必定成功，直接用缓冲区里的未初始化数据 -> 随机地址崩溃。
+          # 这里正面补齐实现，并做 wow64 的 32/64 位结构体转换。
+          _out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_query_system_info.py" "$SRC" | tail -1)"
+          echo "extra system info classes: $_out"
+          case "$_out" in
+            injected|already) ;;
+            skip:*) echo "WARN: extra system info classes skipped: $_out" ;;
+            *) echo "ERROR: extra system info classes failed: $_out" >&2; exit 1 ;;
+          esac
       # ============================================================
       # EVR 视频修复（as14725836/wine 最近 11 个 EVR 提交，所有分支）
       # evr.c 输入格式白名单 + dxva2/mf-samples/mixer-cpu/d3d9 修复，
