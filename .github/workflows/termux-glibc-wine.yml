@@ -1121,6 +1121,28 @@ jobs:
           # Themida 加壳在 wow64 下反复触发特权指令异常导致卡死；
           # 在 Wow64RaiseException 中直接步进跳过明确的特权指令。
           python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_skip_priv.py" "$SRC"
+      - name: 32 位 native DLL 使用首选 ImageBase（Themida 壳自检，所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          # Wine 会给带 DYNAMIC_BASE 的 DLL 分配 0x60000000-0x7c000000 的动态基址，
+          # 忽略 PE 头的 ImageBase。Themida 壳（lunarisfiliacn.dll，ImageBase=0x10000000）
+          # 用该地址反查自身模块 → GetModuleFileNameW 返回空 → 自检死循环。
+          # map_image_view 先试首选基址（内置 32 位 DLL 则让位到高端动态区）；
+          # 服务器端接受该视图。设 WINE_NO_PREFER_IMAGE_BASE=1 可关闭。
+          _out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_prefer_image_base.py" "$SRC" | tail -1)"
+          echo "prefer image base: $_out"
+          case "$_out" in
+            injected|already) ;;
+            skip:*) echo "WARN: prefer image base skipped: $_out" ;;
+            *) echo "ERROR: prefer image base failed: $_out" >&2; exit 1 ;;
+          esac
       - name: wow64 KnownDlls 模块路径使用 syswow64（所有分支）
         shell: bash
         run: |
@@ -3387,6 +3409,28 @@ jobs:
           # Themida 加壳在 wow64 下反复触发特权指令异常导致卡死；
           # 在 Wow64RaiseException 中直接步进跳过明确的特权指令。
           python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_skip_priv.py" "$SRC"
+      - name: 32 位 native DLL 使用首选 ImageBase（Themida 壳自检，所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          # Wine 会给带 DYNAMIC_BASE 的 DLL 分配 0x60000000-0x7c000000 的动态基址，
+          # 忽略 PE 头的 ImageBase。Themida 壳（lunarisfiliacn.dll，ImageBase=0x10000000）
+          # 用该地址反查自身模块 → GetModuleFileNameW 返回空 → 自检死循环。
+          # map_image_view 先试首选基址（内置 32 位 DLL 则让位到高端动态区）；
+          # 服务器端接受该视图。设 WINE_NO_PREFER_IMAGE_BASE=1 可关闭。
+          _out="$(python3 "${GITHUB_WORKSPACE}/patches/inject_prefer_image_base.py" "$SRC" | tail -1)"
+          echo "prefer image base: $_out"
+          case "$_out" in
+            injected|already) ;;
+            skip:*) echo "WARN: prefer image base skipped: $_out" ;;
+            *) echo "ERROR: prefer image base failed: $_out" >&2; exit 1 ;;
+          esac
       - name: wow64 KnownDlls 模块路径使用 syswow64（所有分支）
         shell: bash
         run: |
