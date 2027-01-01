@@ -1134,6 +1134,32 @@ jobs:
           # Themida 以 lpflOldProtect=NULL 调 NtProtectVirtualMemory 探测内核，
           # wow64 封装在调用前就解引用出参，导致宿主 ARM64 代码 AV 无限循环。
           python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_protect_null_guard.py" "$SRC"
+      - name: toolhelp 堆列表快照（Themida 反调试，所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          # Themida 用 CreateToolhelp32Snapshot(TH32CS_SNAPHEAPLIST) 枚举堆，
+          # Wine 只打印 fixme 并返回空快照、Heap32* 全是 stub；按 Windows 行为补齐。
+          python3 "${GITHUB_WORKSPACE}/patches/inject_toolhelp_heap_snapshot.py" "$SRC"
+      - name: wow64 guest 异常循环保护（所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          # 同一 guest 异常反复抛给 guest dispatcher 时 Host 侧无限 RtlUnwindEx，
+          # 进程卡死且日志无 err；计数递增时打印，达到阈值终止进程便于定位。
+          python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_exception_loop_guard.py" "$SRC"
       - name: wow64 KnownDlls 模块路径使用 syswow64（所有分支）
         shell: bash
         run: |
@@ -3413,6 +3439,32 @@ jobs:
           # Themida 以 lpflOldProtect=NULL 调 NtProtectVirtualMemory 探测内核，
           # wow64 封装在调用前就解引用出参，导致宿主 ARM64 代码 AV 无限循环。
           python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_protect_null_guard.py" "$SRC"
+      - name: toolhelp 堆列表快照（Themida 反调试，所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          # Themida 用 CreateToolhelp32Snapshot(TH32CS_SNAPHEAPLIST) 枚举堆，
+          # Wine 只打印 fixme 并返回空快照、Heap32* 全是 stub；按 Windows 行为补齐。
+          python3 "${GITHUB_WORKSPACE}/patches/inject_toolhelp_heap_snapshot.py" "$SRC"
+      - name: wow64 guest 异常循环保护（所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR:-}"
+          if [ -z "$SRC" ] && [ -f /tmp/wine_srcdir.txt ]; then
+            SRC="$(cat /tmp/wine_srcdir.txt)"
+          fi
+          [ -n "$SRC" ] || { echo "ERROR: Wine 源码目录未记录"; exit 1; }
+          echo "Wine source: $SRC"
+          # 同一 guest 异常反复抛给 guest dispatcher 时 Host 侧无限 RtlUnwindEx，
+          # 进程卡死且日志无 err；计数递增时打印，达到阈值终止进程便于定位。
+          python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_exception_loop_guard.py" "$SRC"
       - name: wow64 KnownDlls 模块路径使用 syswow64（所有分支）
         shell: bash
         run: |
