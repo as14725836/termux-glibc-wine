@@ -1608,6 +1608,17 @@ jobs:
           # Themida 加壳在 wow64 下反复触发特权指令异常导致卡死；
           # 在 Wow64RaiseException 中直接步进跳过明确的特权指令。
           python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_skip_priv.py" "$SRC"
+      - name: wow64 NtProtectVirtualMemory 空指针保护（所有分支）
+        shell: bash
+        run: |
+          set -e
+          SRC="${WINE_SOURCE_DIR}/source"
+          [ -d "$SRC/dlls" ] || SRC="${WINE_SOURCE_DIR:-}"
+          [ -d "$SRC/dlls" ] || { echo "ERROR: Wine 源码目录不存在: $SRC" >&2; exit 1; }
+          echo "Wine source: $SRC"
+          # Themida 以 lpflOldProtect=NULL 调 NtProtectVirtualMemory 探测内核，
+          # wow64 封装在调用前就解引用出参，导致宿主 ARM64 代码 AV 无限循环。
+          python3 "${GITHUB_WORKSPACE}/patches/inject_wow64_protect_null_guard.py" "$SRC"
       - name: 32 位 native DLL 使用首选 ImageBase（Themida 壳自检，所有分支）
         shell: bash
         run: |
