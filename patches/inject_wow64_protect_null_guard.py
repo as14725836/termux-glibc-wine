@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
 """wow64: reject NULL out-pointers in wow64_NtProtectVirtualMemory.
 
-Themida 加壳会以 lpflOldProtect = NULL 直接调 NtProtectVirtualMemory 探测内核行为。
-原生 Windows 内核 ProbeForWrite 后返回 STATUS_ACCESS_VIOLATION，wine 的 unix 层
-也有 `if (!old_prot) return STATUS_ACCESS_VIOLATION;`，但 dlls/wow64 的 32->64 封装
-在调用前就解引用了 *addr32 / *size32 / *old_prot_ptr，造成宿主 ARM64 代码空指针
-访问（wow64.dll 内），wine 的异常派送把该 AV 当成宿主 SEH 处理，展开又回到同一条
-指令，形成无限 ACCESS_VIOLATION 死循环。这里补上同样的空指针检查。
+Themida with lpflOldProtect = NULL.
+See README notes in commit message.
 """
 import re
 import sys
@@ -14,7 +10,20 @@ from pathlib import Path
 
 MARK = 'wow64: null out-pointer guard'
 FUNC = 'wow64_NtProtectVirtualMemory'
-DECL_RE = re.compile(r'^(\s*)ULONG \*(\w*old_prot\w*) = get_ptr\( &args \);\s*$')
+DECL_RE = re.compile(r'^([ \t]*)ULONG \*(\w*old_prot\w*) = get_ptr\( &args \);\s*$', re.M)
+BS = chr(92)
+
+
+def guard_block(indent, var):
+    return '\n'.join([
+        indent + 'if (!addr32 || !size32 || !' + var + ')',
+        indent + '{',
+        indent + '    static int null_guard_warned;',
+        indent + '    if (!null_guard_warned++)',
+        indent + '        FIXME( "NtProtectVirtualMemory NULL out-pointer, returning STATUS_ACCESS_VIOLATION' + BS + 'n" );',
+        indent + '    return STATUS_ACCESS_VIOLATION; /* ' + MARK + ' */',
+        indent + '}',
+    ]) + '\n'
 
 
 def main():
@@ -24,28 +33,28 @@ def main():
         print('wow64/virtual.c not found, skipped')
         return
     text = path.read_text(encoding='utf-8', errors='surrogateescape')
-    if MARK in text:
-        print('wow64 protect null guard already present')
-        return
     start = text.find(FUNC)
     if start < 0:
         print('wow64_NtProtectVirtualMemory not found, skipped')
         return
     end = text.find('\n}', start)
-    lines = text[start:end].split('\n')
-    for i, line in enumerate(lines):
-        m = DECL_RE.match(line)
-        if not m:
-            continue
-        indent, var = m.group(1), m.group(2)
-        lines.insert(i + 1,
-                     '%sif (!addr32 || !size32 || !%s) return STATUS_ACCESS_VIOLATION; /* %s */'
-                     % (indent, var, MARK))
-        text = text[:start] + '\n'.join(lines) + text[end:]
-        path.write_text(text, encoding='utf-8', errors='surrogateescape')
-        print('wow64 protect null guard injected (%s)' % var)
+    body = text[start:end]
+    if MARK in body:
+        print('wow64 protect null guard already present')
         return
-    print('old_prot declaration not found, skipped')
+    m = DECL_RE.search(body)
+    if not m:
+        print('old_prot declaration not found, skipped')
+        return
+    indent, var = m.group(1), m.group(2)
+    nl = body.find('\n', m.end())
+    if nl < 0:
+        nl = len(body)
+    else:
+        nl += 1
+    newbody = body[:nl] + guard_block(indent, var) + body[nl:]
+    path.write_text(text[:start] + newbody + text[end:], encoding='utf-8', errors='surrogateescape')
+    print('wow64 protect null guard injected (%s)' % var)
 
 
 if __name__ == '__main__':
