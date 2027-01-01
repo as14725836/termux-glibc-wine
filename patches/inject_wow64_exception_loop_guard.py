@@ -42,7 +42,13 @@ static void wow64_check_exception_loop( EXCEPTION_POINTERS *ptrs )
         {
             FIXME( "guest exception loop at %p, terminating process\n", addr );
             NtTerminateProcess( GetCurrentProcess(), 0xdead0001 );
-            while (1) Sleep( 1000 );
+            /* wow64.dll links with -nodefaultlibs (ntdll only), so no Sleep() */
+            while (1)
+            {
+                LARGE_INTEGER timeout;
+                timeout.QuadPart = -10000000;  /* 1 second */
+                NtDelayExecution( TRUE, &timeout );
+            }
         }
     }
     else
